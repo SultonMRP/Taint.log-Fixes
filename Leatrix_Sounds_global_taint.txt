@@ -56,3 +56,7 @@ If Leatrix Plus must call MuteAgain / GetSoundFile, publish those two
 functions through a documented API that Plus reads once at load, or have
 Plus call a local the two addons share. Do not leave a mutable global that
 this file later reads. Keep the obfuscated helper on a local as well.
+
+Leatrix_Sounds is a separate addon from Leatrix_Plus. Publish
+_G.Leatrix_Sounds and _G.LeaSoundsGlobalAPI for Plus. Plus reads
+Leatrix_Sounds.GlobalAPI first, then LeaSoundsGlobalAPI.

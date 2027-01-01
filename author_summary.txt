@@ -130,6 +130,14 @@ Working pattern:
   SavedVariables tables: copy into a local after VARIABLES_LOADED and
   read the local
 
+A LoadOnDemand options addon, or a companion addon, is a separate load.
+It does not see the parent addon's private table. If the parent keeps
+MyAddon as a local, publish _G.MyAddon for that child, and have the child
+cache local MyAddon = _G.MyAddon at file load. ShadowedUF_Options failed
+with a nil global ShadowUF when the parent stopped publishing that name.
+GSE child addons should read GSE.Options. Leatrix_Plus should read
+Leatrix_Sounds.GlobalAPI.
+
 
 ==============================================================================
 Libraries

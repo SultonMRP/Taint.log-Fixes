@@ -64,3 +64,7 @@ GSE.Options = GSEOptions
 Capture the SavedVariables table once at file load into a local / GSE.Options.
 Later functions read GSE.Options, not the global GSEOptions. The SavedVariables
 name in the TOC stays GSEOptions so the client still saves the table.
+
+GSE_Options, GSE_Utils, GSE_LDB, and GSE_Actionbar are separate addons.
+They read GSE.Options after GSE hands them the GSE table. Do not leave those
+files on the global GSEOptions.

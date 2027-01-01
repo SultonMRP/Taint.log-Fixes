@@ -51,9 +51,18 @@ ShadowUF = select(2, ...)
 ------------------------------------------------------------------------------
 
 ```lua
-local _, ShadowUF = ...
+local ShadowUF = select(2, ...)
+_G.ShadowUF = ShadowUF
 ```
 
 Keep ShadowUF as the addon private table from the vararg. Other files in
-this addon already receive that table. Do not assign the global ShadowUF.
-ShowInfoPanel then reads the local / method table, not a tainted global.
+this addon already receive that table. ShowInfoPanel then reads the local
+table, not a tainted global.
+
+ShadowedUF_Options is a separate LoadOnDemand addon. It reads global
+ShadowUF. Publish `_G.ShadowUF` for that loader. In
+ShadowedUF_Options\config.lua cache it at file load:
+
+```lua
+local ShadowUF = _G.ShadowUF
+```

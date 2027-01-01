@@ -64,3 +64,6 @@ Older 2026-12-31 reports (slash / binding / dropdown / named frames):
 09:06 leftover: slash macro click. See slash_macro_click_taint.txt.
 Those addons now use hash_SlashCmdList and do not write SLASH_*.
 09:13: Logs folder has no taint.log after the 09:10 login.
+10:23: LoadOnDemand / companion addons. See author_summary.txt,
+ShadowedUnitFrames_global_taint.txt, GSE_options_taint.txt,
+Leatrix_Sounds_global_taint.txt.

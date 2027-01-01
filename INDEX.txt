@@ -7,6 +7,7 @@ Character: Sulton Exiled
 
 One report per issue. Author-facing. Owned addons are not in this folder.
 Local third-party edits are TEMP and wipe on a CurseForge update.
+Start with author_summary.txt.
 
 08:18 leftover, loudest first:
   AckisRecipeList_load_taint.txt     NIT / Attune reads after Ackis load

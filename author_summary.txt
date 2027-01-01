@@ -1,0 +1,194 @@
+Forever taint.log — author summary
+Date: 2027-01-01
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+
+This note is for addon authors. Each other file in this folder is one
+logged issue, with the hunk that stopped it.
+
+
+==============================================================================
+What the log line means
+==============================================================================
+
+  Execution tainted by <Addon> while reading global <Name>
+
+Forever writes that line when code reads a global after an addon created
+or rewrote it. The addon name is the last writer of that global. The file
+and line on the next stack row are the reader. That reader is often a
+Blizzard file, or a later addon that only looked the name up.
+
+A quiet addon can still show up in the log if it was the first writer of
+a shared name such as LibStub.
+
+
+==============================================================================
+Slash commands
+==============================================================================
+
+Stock AceConsole and many addons still do:
+
+  _G["SLASH_KEY1"] = "/CMD"
+  SlashCmdList["KEY"] = handler
+
+ChatFrameUtil ImportListToHash then reads SLASH_KEY1, SLASH_KEY2, and so
+on. Login, a typed slash, or a macro click is enough to log those reads.
+
+Working pattern on this client:
+
+  SlashCmdList["KEY"] = handler
+  hash_SlashCmdList["/CMD"] = handler
+
+The hash value is the handler function. The hash key is the uppercase
+slash text, for example "/ATR". Leave SLASH_* unassigned.
+
+Patched AceConsole copies in this listing use MINOR 8 and register through
+hash_SlashCmdList. Stock AceConsole MINOR 7 still writes SLASH_*.
+
+
+==============================================================================
+Key bindings
+==============================================================================
+
+Lua that assigns BINDING_HEADER_* or BINDING_NAME_* taints the keybind
+list when Blizzard reads those names. A Bindings.xml body that reads an
+addon global, such as Bagnon.Frames:Toggle(...), logs that global too.
+
+Working pattern:
+
+  Bindings.xml category="ADDONS"
+  No header= attribute
+  No Lua writes to BINDING_HEADER_* or BINDING_NAME_*
+
+The keybind list then shows the raw binding name. A new Bindings.xml line
+needs a full client restart.
+
+
+==============================================================================
+Named frames and Escape close
+==============================================================================
+
+  CreateFrame("Frame", "SomeName", UIParent)
+
+creates _G.SomeName. CloseWindows walks UISpecialFrames and reads _G[name]
+for each entry. On Forever that addon-created name is tainted, so the
+read logs.
+
+Working pattern:
+
+  Keep a local frame reference
+  Close on Escape from the frame itself
+  Check issecretvalue before comparing the key
+  Leave UISpecialFrames unchanged
+
+Named bag frames such as BagnonInventory1 hit the same CloseWindows read.
+Plater / Details GameCooltipFrame1 and GameCooltipFrame2 did as well.
+Those cooltip frames also need Hide after create, or the empty 500x500
+pair flashes on login.
+
+
+==============================================================================
+Shared Blizzard tables
+==============================================================================
+
+Writing StaticPopupDialogs["MYADDON_FOO"] taints that shared popup table.
+Later popup work then logs the writer.
+
+UIDropDownMenu_Initialize writes UIDROPDOWNMENU_MENU_LEVEL. After an addon
+options page calls that, later dropdown refreshes log the addon. TacoTip
+logged tens of thousands of those lines from one options build.
+
+Working pattern:
+
+  Keep popup tables local, or use a popup path that does not write the
+  shared StaticPopupDialogs table from addon load
+  Build option pickers with a Button or another widget that skips
+  UIDropDownMenu_Initialize
+
+
+==============================================================================
+Addon globals read later
+==============================================================================
+
+Classic patterns that log on this client:
+
+  MyAddon = select(2, ...)
+  MyAddonData = {}
+  MYADDON_IT_AMOUNT = 904
+  _G.MyAddonAPI = {}
+  getglobal("MyAddon_VolumeText")
+  CreateFontString("MyAddon_VolumeText", ...)
+
+A later read of the same name logs the writer. Load-on-demand data files
+that index with those globals stay tainted for the rest of the session.
+
+Working pattern:
+
+  local _, MyAddon = ...
+  local MyAddonData = {}
+  local MYADDON_IT_AMOUNT = 904
+  Keep widget references from CreateFontString and use those locals
+  SavedVariables tables: copy into a local after VARIABLES_LOADED and
+  read the local
+
+
+==============================================================================
+Libraries
+==============================================================================
+
+Stock LibStub does:
+
+  _G["LibStub"] = LibStub
+
+That first create taints LibStub. Every later bare LibStub read can log,
+attributed to the first writer. A reuse guard stops a second copy from
+writing the global again. It does not stop the first create.
+
+Working pattern for readers:
+
+  local LibStub = _G.LibStub
+
+Cache that local at file load. A cache inside a PLAYER_LOGIN function
+still logs, because that function runs after login has started.
+
+Ace libraries use LibStub:NewLibrary(MAJOR, MINOR). A higher MINOR
+replaces the live copy. AceConsole is the slash case above: the upgraded
+copy still has to register through hash_SlashCmdList, because a stock
+copy may already have written SLASH_*.
+
+
+==============================================================================
+Hooks
+==============================================================================
+
+  hooksecurefunc("SomeGlobal", handler)
+
+looks up SomeGlobal. If an addon already wrote that function, the hook
+logs the writer.
+
+This Forever client wants:
+
+  hooksecurefunc([table,] "function", hookfunc)
+
+A bare function value as the first argument errors. Prat and OneForAll
+chat close broke that way until the string-name hook was restored.
+
+Working pattern:
+
+  hooksecurefunc("FCF_Close", handler)
+  table.SecureHook("FCF_Close")
+  Hook an addon namespace table when the function lives there
+
+
+==============================================================================
+How to confirm a fix
+==============================================================================
+
+Lua already listed in the TOC picks up on /reload. A new TOC line or a
+Bindings.xml change needs a full quit and login.
+
+Then reproduce the path that logged: login, open the options page, click
+the macro, press Escape, open keybinds. Read Logs\taint.log. An empty
+or missing taint.log after that path is the clean result.
+
+Per-addon reports in this folder name the file, the old hunk, and the
+new hunk.

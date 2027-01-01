@@ -4,7 +4,7 @@ WoW Forever / Camelot (`Interface 16001`) `taint.log` reports for addon authors.
 
 Each file is one issue: symptom, cause, and the hunk to ship. Local disk patches on the reporter's install are temporary and wipe on a CurseForge update.
 
-Start with [INDEX.txt](INDEX.txt).
+Start with [author_summary.txt](author_summary.txt), then [INDEX.txt](INDEX.txt).
 
 ## Reports
 

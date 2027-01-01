@@ -1,0 +1,125 @@
+TacoTip options dropdown taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: TacoTip 1.4.2
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock 1.4.2 logged this on 2026-12-31.
+
+Re-apply the hunks in §3 after a CurseForge update. Lua already in the TOC → /reload.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+taint.log floods with:
+
+  Execution tainted by TacoTip while reading global UIDROPDOWNMENU_MENU_LEVEL
+  Interface/AddOns/Blizzard_SharedXML/Mainline/UIDropDownMenu.lua:54
+
+Session 2026-12-31 23:28:12–23:28:24: 21450 of those lines. Tooltips and /tt still work. The flood starts when the options UI is built.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+createOptionsDropdown builds a UIDropDownMenuTemplate frame and calls
+UIDropDownMenu_Initialize. That writes Blizzard's UIDROPDOWNMENU_MENU_LEVEL.
+On Forever that global is then tainted, and every later dropdown refresh
+logs a TacoTip taint line.
+
+The click path already opens toggleMediaPicker. The stock Initialize call is
+what taints the log. buildRootPage / RefreshOptionsUI / TacoTip_CustomPosEnable
+reach createOptionsDropdown at login.
+
+Stack from the log:
+
+  UIDropDownMenu.lua:80 UIDropDownMenu_Initialize()
+  TacoTip/options.lua:1828 createOptionsDropdown()
+  TacoTip/options.lua:2715 buildRootPage()
+  TacoTip/options.lua:4136 ensureModernOptionsBuilt()
+  TacoTip/options.lua:4144 RefreshOptionsUI()
+  TacoTip/main.lua:1278 refreshOptionsUI()
+  TacoTip/main.lua:9982 TacoTip_CustomPosEnable()
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  TacoTip\options.lua   createOptionsDropdown
+
+Lua already in the TOC → /reload.
+
+
+------------------------------------------------------------------------------
+3a. TacoTip\options.lua  — old (1.4.2 stock)
+------------------------------------------------------------------------------
+
+createOptionsDropdown started at line 1808. Failing lines were 1810 and 1828.
+
+```lua
+-- old options.lua:1808-1810
+local function createOptionsDropdown(parent, globalName, label, description, values, onValueChanged)
+    globalName = globalName or nextModernWidgetName("Dropdown")
+    local dropDown = CreateFrame("Frame", globalName, parent, "UIDropDownMenuTemplate") --[[@as TacoTipOptionsDropdown]]
+```
+
+```lua
+-- old options.lua:1826-1828
+    _G.UIDropDownMenu_SetWidth(dropDown, 240)
+    ---@param frame TacoTipOptionsDropdown
+    _G.UIDropDownMenu_Initialize(dropDown, function(frame)
+```
+
+SetValue also called UIDropDownMenu_SetSelectedValue / UIDropDownMenu_SetText
+(stock lines 1887-1898).
+
+------------------------------------------------------------------------------
+3a. TacoTip\options.lua  — new
+------------------------------------------------------------------------------
+
+Keep the existing values / onValueChanged / toggleMediaPicker path. Build a
+plain Button. Do not create UIDropDownMenuTemplate and do not call
+UIDropDownMenu_Initialize.
+
+```lua
+-- new options.lua:1808-1825
+local function createOptionsDropdown(parent, globalName, label, description, values, onValueChanged)
+    globalName = globalName or nextModernWidgetName("Dropdown")
+    local dropDown = CreateFrame("Button", globalName, parent, "UIPanelButtonTemplate") --[[@as TacoTipOptionsDropdown]]
+    dropDown:SetSize(240, 22)
+    local parentStrata = (parent and parent.GetFrameStrata and parent:GetFrameStrata()) or "MEDIUM"
+    dropDown:SetFrameStrata(parentStrata)
+    dropDown:SetFrameLevel(clampFrameLevel((parent and parent.GetFrameLevel and parent:GetFrameLevel() or 0) + 8))
+    dropDown.values = values or {}
+    dropDown.onValueChanged = onValueChanged
+    local contentParent = parent or _G.UIParent
+    dropDown.label = contentParent:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    dropDown.label:SetJustifyH("LEFT")
+    dropDown.label:SetText(label or "")
+    dropDown.description = description and createWrappedText(contentParent, "GameFontHighlightSmall", 280, description) or
+        nil
+
+    dropDown:SetScript("OnClick", function()
+        toggleMediaPicker(dropDown)
+    end)
+```
+
+```lua
+-- new SetValue: set the button text from the selected option; no UIDropDownMenu_Set*
+    dropDown.SetValue = function(self, value)
+        self.selectedValue = value
+        for _, option in ipairs(self.values or values or {}) do
+            if (option.value == value or option.text == value) then
+                self:SetText(option.selectedText or option.text or option.menuText or "")
+                return
+            end
+        end
+        local firstValue = (self.values or values or {})[1]
+        self:SetText(firstValue and (firstValue.selectedText or firstValue.text or firstValue.menuText) or "")
+    end
+```
+
+The options rows still pick a value. Blizzard's dropdown menu level is never written.

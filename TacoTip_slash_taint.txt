@@ -1,0 +1,96 @@
+TacoTip slash-command taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: TacoTip 1.4.2
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh login taint.log after an author ship.
+
+Re-apply the hunks in §3 after a CurseForge update. Lua already in the TOC → /reload.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+At login, Blizzard chat slash import reads SLASH_TACOTIP1 .. SLASH_TACOTIP7.
+Each read of an addon-written SLASH_* global taints that import. /tacotip,
+/tt, /gs still run if SlashCmdList.TACOTIP is set.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+registerSlashCommands in options.lua and the early bootstrap in gearscore.lua
+assign SLASH_TACOTIP1-7. Forever ChatFrameUtil copies slash tags by reading
+those globals. The handler can stay on SlashCmdList. The chat hash must hold
+the handler function, keyed by the uppercase slash tag ("/TT", not "TACOTIP").
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  TacoTip\options.lua    registerSlashCommands
+  TacoTip\gearscore.lua  early slash bootstrap
+
+Lua already in the TOC → /reload.
+
+
+------------------------------------------------------------------------------
+3a. TacoTip\options.lua  — old (1.4.2 stock)
+------------------------------------------------------------------------------
+
+registerSlashCommands. Failing lines were 520-526.
+
+```lua
+-- old options.lua:520-526
+    SLASH_TACOTIP1 = "/tacotip"
+    SLASH_TACOTIP2 = "/tooltip"
+    SLASH_TACOTIP3 = "/tip"
+    SLASH_TACOTIP4 = "/tt"
+    SLASH_TACOTIP5 = "/gs"
+    SLASH_TACOTIP6 = "/gearscore"
+    SLASH_TACOTIP7 = "/taco"
+```
+
+------------------------------------------------------------------------------
+3a. TacoTip\options.lua  — new
+------------------------------------------------------------------------------
+
+```lua
+-- new: drop the SLASH_TACOTIP* writes. After SlashCmdList.TACOTIP is set:
+    if hash_SlashCmdList and SlashCmdList["TACOTIP"] then
+        hash_SlashCmdList["/TACOTIP"] = SlashCmdList["TACOTIP"]
+        hash_SlashCmdList["/TOOLTIP"] = SlashCmdList["TACOTIP"]
+        hash_SlashCmdList["/TIP"] = SlashCmdList["TACOTIP"]
+        hash_SlashCmdList["/TT"] = SlashCmdList["TACOTIP"]
+        hash_SlashCmdList["/GS"] = SlashCmdList["TACOTIP"]
+        hash_SlashCmdList["/GEARSCORE"] = SlashCmdList["TACOTIP"]
+        hash_SlashCmdList["/TACO"] = SlashCmdList["TACOTIP"]
+    end
+```
+
+------------------------------------------------------------------------------
+3b. TacoTip\gearscore.lua  — old (1.4.2 stock)
+------------------------------------------------------------------------------
+
+```lua
+-- old gearscore.lua:35-41
+    SLASH_TACOTIP1 = "/tacotip"
+    SLASH_TACOTIP2 = "/tooltip"
+    SLASH_TACOTIP3 = "/tip"
+    SLASH_TACOTIP4 = "/tt"
+    SLASH_TACOTIP5 = "/gs"
+    SLASH_TACOTIP6 = "/gearscore"
+    SLASH_TACOTIP7 = "/taco"
+```
+
+------------------------------------------------------------------------------
+3b. TacoTip\gearscore.lua  — new
+------------------------------------------------------------------------------
+
+Same hash writes as §3a, after the bootstrap handler is on SlashCmdList.TACOTIP.
+Do not assign SLASH_TACOTIP*.
+
+The slash commands still open. Chat import no longer reads addon SLASH_* globals.

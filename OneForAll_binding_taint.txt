@@ -1,0 +1,62 @@
+OneForAll keybinding label taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: OneForAll 6.24.0
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock 6.24.0 logged this on 2026-12-31.
+
+Bindings.xml needs a full client restart.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by OneForAll while reading global BINDING_HEADER_ONEFORALL
+  Interface/AddOns/Blizzard_SettingsDefinitions_Frame/Keybindings.lua:221
+
+Also BINDING_NAME_ONEFORALL_WINDOW, TAB_*, SKILLUP, GUIDE, PROFIT, CRAFTLIST,
+GAMES, TOGGLECHAT. Session 2026-12-31 23:28: 62 OneForAll lines. The window
+keys still work.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+UI/KeyBindings.lua and UI/ChatHide.lua write BINDING_HEADER_ONEFORALL and
+BINDING_NAME_ONEFORALL_*. Keybindings.lua:221 reads the header. BindingUtil
+reads the names.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  OneForAll\UI\KeyBindings.lua
+  OneForAll\UI\ChatHide.lua
+  OneForAll\Bindings.xml
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+BINDING_HEADER_ONEFORALL = ...
+BINDING_NAME_ONEFORALL_TOGGLECHAT = "Hide / show chat"
+BINDING_NAME_ONEFORALL_WINDOW = ...
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+Delete those assignments. Bindings.xml:
+
+```xml
+<Binding name="ONEFORALL_WINDOW" category="ADDONS">OneForAll_Binding("window")</Binding>
+```
+
+Same category="ADDONS" on every OneForAll binding. No header=.
+
+The keys still call OneForAll_Binding. The keybind list shows the raw names.

@@ -1,0 +1,58 @@
+HealBot keybinding label taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: HealBot 26.12.30
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock 26.12.30 logged this on 2026-12-31.
+
+Bindings.xml needs a full client restart.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by HealBot while reading global BINDING_CATEGORY_HEALBOT
+  Execution tainted by HealBot while reading global BINDING_NAME_HEALBOTTOGGLEENABLED
+  Execution tainted by HealBot while reading global BINDING_NAME_HEALBOTTOGGLEOPTIONS
+
+The options and enable keys still work.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Locale files write BINDING_CATEGORY_HEALBOT, BINDING_HEADER_HBBUTTONS, and
+BINDING_NAME_HEALBOTTOGGLEOPTIONS / ENABLED. Keybindings reads those globals.
+Bindings.xml already uses category="ADDONS" in this install; the Lua writes
+are the leftover taint.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  HealBot\Locale\HealBot_Localization.en.lua
+  HealBot\Locale\HealBot_Localization.cn.lua
+  other HealBot locale files with the same writes
+  HealBot\Bindings.xml
+
+------------------------------------------------------------------------------
+3a. old (en locale)
+------------------------------------------------------------------------------
+
+```lua
+BINDING_CATEGORY_HEALBOT=HEALBOT_HEALBOT
+BINDING_HEADER_HBBUTTONS=HEALBOT_HEALBOT
+_G["BINDING_NAME_HEALBOTTOGGLEOPTIONS"]=HEALBOT_WORD_TOGGLE.." "..HEALBOT_ACTION_OPTIONS
+_G["BINDING_NAME_HEALBOTTOGGLEENABLED"]=HEALBOT_WORD_TOGGLE.." "..HEALBOT_SKIN_ENTEXT
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+Delete those assignments in every locale. Keep Bindings.xml category="ADDONS".
+
+The keys still call HealBot_Options_ShowHide and HealBot_ToggleHealBot.

@@ -1,0 +1,103 @@
+Plater GameCooltip frame taint — debug / repair report
+Date: 2027-01-01
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: Plater  (libs\DF\cooltip.lua). Details uses the same DF copy.
+Character that reproduced: Sulton Exiled
+Confirmed: 2027-01-01 08:18 taint.log. CloseWindows read GameCooltipFrame1
+and GameCooltipFrame2. The log named TomTom; the CreateFrame calls are Plater.
+Local patch is TEMP. Re-apply after a CurseForge update.
+
+Lua already in the TOC → /reload. CloseWindows runs on login and on Esc, so
+a full login is the clean check.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by TomTom while reading global GameCooltipFrame1
+  Interface/AddOns/Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:1109
+
+Same for GameCooltipFrame2. Stack is CloseWindows / CloseAllWindows on
+PLAYER_ENTERING_WORLD, and again on Esc. Plater tooltips still show.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Plater libs\DF\cooltip.lua creates:
+
+  CreateFrame("Frame", "GameCooltipFrame1", UIParent, "BackdropTemplate")
+  CreateFrame("Frame", "GameCooltipFrame2", UIParent, "BackdropTemplate")
+
+and then:
+
+  DF.table.addunique(UISpecialFrames, "GameCooltipFrame1")
+  DF.table.addunique(UISpecialFrames, "GameCooltipFrame2")
+
+Named frames become globals. CloseWindows walks UISpecialFrames and reads
+_G[name]. On Forever that addon-created name is tainted, so the read logs.
+
+The 08:18 log attributed the read to TomTom. TomTom does not create these
+frames. See TomTom_libstub_taint.txt for why later Plater code can still
+carry TomTom taint.
+
+Unnaming the frames breaks "$parent_TitleText" and the other $parent
+textures in createTooltipFrames. Keep the names. Stop putting those names
+on UISpecialFrames, and close the frames on Esc with a local key handler.
+
+CreateFrame leaves the frames shown. createTooltipFrames sets 500x500 and
+CENTER. Login CloseWindows used to hide them through UISpecialFrames.
+After that list entry is gone, the empty pair flashes until cooltip hides
+them. Private Debug Tool on 2027-01-01 08:38 named GameCooltipFrame1, 500x500,
+CENTER on UIParent. Hide both frames right after create.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  Plater\libs\DF\cooltip.lua
+  Details\Libs\DF\cooltip.lua   (same hunk; Details was disabled)
+
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+DF.table.addunique(UISpecialFrames, "GameCooltipFrame1")
+...
+DF.table.addunique(UISpecialFrames, "GameCooltipFrame2")
+```
+
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+Keep CreateFrame names so $parent widgets still resolve. Do not add the
+names to UISpecialFrames. Close on Esc from the frame itself:
+
+```lua
+ForeverEscClose(frame1)
+ForeverEscClose(frame2)
+```
+
+ForeverEscClose sets OnKeyDown, hides on ESCAPE, and checks issecretvalue
+before comparing the key. EnableKeyboard on Show when not in combat.
+
+```lua
+frame1:Hide()
+frame2:Hide()
+```
+
+Call Hide after CreateFrame and again after createTooltipFrames. Init also
+does DF:FadeFrame(frame1, 0), which Shows the empty 500x500 pair. Change
+that init fade to 1 so the frames stay hidden. BuildTooltip still calls
+FadeFrame(frame1, 0) when a tip opens.
+
+2027-01-01: patched cooltip copies are version 38 so they outrank the
+older Plater 34 / Details 37 numbers. CreateCoolTip keeps the higher
+GameCooltip2.version.

@@ -1,0 +1,86 @@
+AtlasLootClassic BiS dropdown taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: AtlasLootClassic v1.8.6
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock 1.8.6 logged this on 2026-12-31.
+
+Re-apply the hunks in §3 after a CurseForge update. Lua already in the TOC → /reload.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by AtlasLootClassic while reading global UIDROPDOWNMENU_MENU_LEVEL
+  Interface/AddOns/Blizzard_SharedXML/Mainline/UIDropDownMenu.lua:54
+
+Session 2026-12-31 23:28: 20 of those lines. The BiS phase list still opens.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+CreateBiSToggleFrame builds AtlasLoot_BiSPhaseDropdown with
+UIDropDownMenuTemplate and calls UIDropDownMenu_Initialize. That writes
+UIDROPDOWNMENU_MENU_LEVEL. The same file also builds AtlasLootPVPCalcDropdown
+and AtlasLootPVPProgDD* the same way (stock lines 606/669 and 958/989).
+
+Stack from the log:
+
+  UIDropDownMenu.lua:80 UIDropDownMenu_Initialize()
+  AtlasLootClassic/AtlasLoot_BiS_GUI.lua:102 CreateBiSToggleFrame()
+  AtlasLootClassic/AtlasLoot_BiS_GUI.lua:490
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  AtlasLootClassic\AtlasLoot_BiS_GUI.lua   CreateBiSToggleFrame and the PvP dropdowns
+
+Lua already in the TOC → /reload.
+
+
+------------------------------------------------------------------------------
+3a. AtlasLootClassic\AtlasLoot_BiS_GUI.lua  — old (1.8.6 stock)
+------------------------------------------------------------------------------
+
+Failing lines were 59 and 102.
+
+```lua
+-- old AtlasLoot_BiS_GUI.lua:59-62
+    local phaseDropdown = CreateFrame("Frame", "AtlasLoot_BiSPhaseDropdown", centerGroup, "UIDropDownMenuTemplate")
+    phaseDropdown:SetPoint("LEFT", check, "RIGHT", -15, 2)
+    UIDropDownMenu_SetWidth(phaseDropdown, 80)
+```
+
+```lua
+-- old AtlasLoot_BiS_GUI.lua:102
+    UIDropDownMenu_Initialize(phaseDropdown, InitPhaseDropdown)
+```
+
+------------------------------------------------------------------------------
+3a. AtlasLootClassic\AtlasLoot_BiS_GUI.lua  — new
+------------------------------------------------------------------------------
+
+Use a Button that cycles Phase 0-3 (or opens a simple list you own). Write
+slcDB.bisPhase in that click. Do not call UIDropDownMenu_Initialize.
+
+```lua
+-- new: cycle button instead of UIDropDownMenuTemplate
+    local phaseDropdown = CreateFrame("Button", "AtlasLoot_BiSPhaseDropdown", centerGroup, "UIPanelButtonTemplate")
+    phaseDropdown:SetSize(80, 22)
+    phaseDropdown:SetPoint("LEFT", check, "RIGHT", 4, 2)
+    phaseDropdown:SetScript("OnClick", function()
+        local phase = (_G.slcDB and _G.slcDB.bisPhase or 0) + 1
+        if phase > 3 then phase = 0 end
+        if _G.slcDB then _G.slcDB.bisPhase = phase end
+        phaseDropdown:SetText(PhaseText(phase))
+    end)
+```
+
+Apply the same change to the PvP calc / progress dropdowns in this file.
+Phase and PvP filters still change. Blizzard's dropdown menu level is never
+written.

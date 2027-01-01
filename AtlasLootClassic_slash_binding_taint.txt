@@ -1,0 +1,87 @@
+AtlasLootClassic slash and binding taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: AtlasLootClassic v1.8.6
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship.
+
+Bindings.xml needs a full client restart. Lua already in the TOC → /reload.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+Stock writes BINDING_HEADER_ATLASLOOT, BINDING_NAME_ATLASLOOT_TOGGLE,
+SLASH_ATLASLOOT1, and SLASH_ATLASLOOT2. Forever Keybindings and chat slash
+import read those globals and taint the session. /atlasloot and /al still
+work if SlashCmdList.ATLASLOOT is set. The toggle key still works.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+AtlasLoot.lua login writes the binding labels. SlashCommands.Init writes the
+SLASH_* globals. Bindings.xml already uses category="ADDONS"; the Lua label
+writes are the leftover taint.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  AtlasLootClassic\AtlasLoot.lua
+  AtlasLootClassic\Core\SlashCommands.lua
+  AtlasLootClassic\Bindings.xml   already category ADDONS in 1.8.6 stock
+
+
+------------------------------------------------------------------------------
+3a. AtlasLootClassic\AtlasLoot.lua  — old (1.8.6 stock)
+------------------------------------------------------------------------------
+
+```lua
+-- old AtlasLoot.lua:88-90
+	-- bindings
+	BINDING_HEADER_ATLASLOOT = AL["AtlasLoot"]
+	BINDING_NAME_ATLASLOOT_TOGGLE = AL["Toggle AtlasLoot"]
+```
+
+------------------------------------------------------------------------------
+3a. AtlasLootClassic\AtlasLoot.lua  — new
+------------------------------------------------------------------------------
+
+Delete those two assignments. Leave Bindings.xml as:
+
+```xml
+	<Binding name="ATLASLOOT_TOGGLE" header="ATLASLOOT" category="ADDONS">
+		AtlasLoot.SlashCommands:Run("")
+	</Binding>
+```
+
+If Keybindings still reads BINDING_HEADER_ATLASLOOT, drop header= as well and
+keep category="ADDONS" only.
+
+------------------------------------------------------------------------------
+3b. AtlasLootClassic\Core\SlashCommands.lua  — old (1.8.6 stock)
+------------------------------------------------------------------------------
+
+```lua
+-- old SlashCommands.lua:42-43
+	SLASH_ATLASLOOT1 = "/atlasloot"
+	SLASH_ATLASLOOT2 = "/al"
+```
+
+------------------------------------------------------------------------------
+3b. AtlasLootClassic\Core\SlashCommands.lua  — new
+------------------------------------------------------------------------------
+
+```lua
+-- new: after SlashCmdList["ATLASLOOT"] is set
+	if hash_SlashCmdList and SlashCmdList["ATLASLOOT"] then
+		hash_SlashCmdList["/ATLASLOOT"] = SlashCmdList["ATLASLOOT"]
+		hash_SlashCmdList["/AL"] = SlashCmdList["ATLASLOOT"]
+	end
+```
+
+Do the same for any other AtlasLoot SLASH_* writes (fav list, /alt, /alsrc).

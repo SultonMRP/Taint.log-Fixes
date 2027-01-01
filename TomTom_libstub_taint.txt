@@ -1,0 +1,136 @@
+TomTom LibStub taint — debug / repair report
+Date: 2027-01-01
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: TomTom v4.5.0-release  +  LibStub
+Character that reproduced: Sulton Exiled
+Confirmed: 2027-01-01 08:18 taint.log still logged this after the reuse guard.
+2027-01-01 08:41 taint.log still only TomTom LibStub reads.
+2027-01-01 08:54 taint.log same LibStub reads, now attributed to PatchedLibs.
+Patched copies are now LibStub minor 3 so they outrank stock minor 2.
+Local patch is TEMP. Re-apply after a CurseForge update.
+
+Lua already in the TOC → /reload. LibStub is first in the TOC, so a full
+login is the clean check.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by TomTom while reading global LibStub
+  Interface/AddOns/AtlasLootClassic/Addons/Favourites_GUI.lua:45
+
+Same TomTom / LibStub line from DBM-Core, BugSack, GatherMate2, HandyNotes,
+and Leatrix_Sounds. Session 2027-01-01 08:18. Waypoints still work.
+
+CloseWindows also logged GameCooltipFrame1/2 as TomTom. Those frames are
+Plater's; see Plater_cooltip_frame_taint.txt. LibStub taint can spread into
+later CreateFrame calls.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+AckisRecipeList.toc lists OptionalDeps: TomTom. When TomTom is enabled,
+TomTom loads before Ackis. TomTom.toc loads libs\LibStub\LibStub.lua first,
+so TomTom is the first writer of _G.LibStub.
+
+Stock LibStub does:
+
+  _G["LibStub"] = LibStub
+
+On Forever that write taints the global LibStub. Every later addon that
+reads LibStub is logged as tainted by TomTom, because TomTom was the writer.
+
+The 2026-12-31 reuse guard stops a later copy from writing _G.LibStub again.
+It does not stop the first create. AtlasLootClassic ships stock LibStub and
+loads early, but TomTom still wins load order through Ackis OptionalDeps.
+
+A brand-new LibStub global is still addon-created. After PatchedLibs loads
+first, that addon is the writer, and the same reader files still log.
+
+2027-01-01 reader patch: each logged file keeps LibStub in a local from
+_G.LibStub, then uses that local. Leatrix must cache that local at file
+load. Caching it inside Player() still logs, because Player runs at
+PLAYER_LOGIN. The logged bare LibStub reads were:
+
+  AtlasLootClassic\Addons\Favourites_GUI.lua
+  Prat-3.0\modules\Font.lua
+  DBM-Core\modules\MinimapButton.lua
+  BugSack\ldb.lua
+  GatherMate2\Locales\GatherMate2-enUS.lua
+  GatherMate2\Config.lua
+  HandyNotes\HandyNotes.lua
+  HandyNotes\HandyNotes_HandyNotes.lua
+  Leatrix_Sounds\Leatrix_Sounds.lua
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  TomTom\libs\LibStub\LibStub.lua
+  TomTom\libs\HereBeDragons\LibStub\LibStub.lua
+  TomTom\modules\slash.lua
+  TomTom\modules\paste.lua
+  AckisRecipeList\libs\LibStub\LibStub.lua   (same reuse guard)
+
+
+------------------------------------------------------------------------------
+3a. LibStub.lua  — old (stock LibStub minor 2)
+------------------------------------------------------------------------------
+
+```lua
+if not LibStub or LibStub.minor < LIBSTUB_MINOR then
+	LibStub = LibStub or {libs = {}, minors = {} }
+	_G[LIBSTUB_MAJOR] = LibStub
+	LibStub.minor = LIBSTUB_MINOR
+```
+
+
+------------------------------------------------------------------------------
+3a. LibStub.lua  — new
+------------------------------------------------------------------------------
+
+If a LibStub global already exists, keep it and do not write _G.LibStub again.
+Only create the table when the global is missing.
+
+```lua
+local LibStub = _G[LIBSTUB_MAJOR]
+if not LibStub then
+	LibStub = { libs = {}, minors = {}, minor = LIBSTUB_MINOR }
+	_G[LIBSTUB_MAJOR] = LibStub
+elseif (LibStub.minor or 0) < LIBSTUB_MINOR then
+	LibStub.minor = LIBSTUB_MINOR
+end
+```
+
+Ask the author to keep this reuse guard. The first loader still taints
+LibStub. On this install that first loader is TomTom.
+
+2027-01-01: patched copies set LIBSTUB_MINOR to 3. Stock copies stay at 2,
+so a later stock LibStub will not rewrite _G.LibStub once a patched copy
+has raised the live minor. Live patched hunk:
+
+```lua
+local LIBSTUB_MAJOR, LIBSTUB_MINOR = "LibStub", 3
+...
+if not LibStub then
+	LibStub = {libs = {}, minors = {} }
+	_G[LIBSTUB_MAJOR] = LibStub
+	LibStub.minor = LIBSTUB_MINOR
+elseif (LibStub.minor or 0) < LIBSTUB_MINOR then
+	LibStub.minor = LIBSTUB_MINOR
+end
+```
+
+A full login is required to see which LibStub copy won.
+
+
+------------------------------------------------------------------------------
+3b. TomTom slash files
+------------------------------------------------------------------------------
+
+Keep SlashCmdList. After each handler is set, write hash_SlashCmdList.
+Do not assign SLASH_TOMTOM*.

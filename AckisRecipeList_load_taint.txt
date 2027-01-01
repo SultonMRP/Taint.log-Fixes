@@ -1,0 +1,119 @@
+AckisRecipeList login taint — debug / repair report
+Date: 2027-01-01
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: AckisRecipeList 12.2.5  +  AceConsole-3.0
+Character that reproduced: Sulton Exiled
+Confirmed: 2026-12-31 AttuneLang flood stopped after the AceConsole slash
+fix. 2027-01-01 08:18 still logged Ackis while Nova read NIT and Attune
+read Attune. Local patch is TEMP. Re-apply after a CurseForge update.
+
+Lua already in the TOC → /reload. A full login is the clean taint.log check.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+2026-12-31 23:28:
+
+  Execution tainted by AckisRecipeList while reading global AttuneLang
+  Interface/AddOns/Attune/AttuneData.lua:431
+
+2576 AttuneLang lines. Recipe scan and /arl still worked.
+
+2027-01-01 08:18, after the slash fix:
+
+  Execution tainted by AckisRecipeList while reading global NIT
+  Interface/AddOns/NovaInstanceTracker/Modules/Data.lua:2653
+
+Same Ackis owner on Nova Zones.lua / Options.lua, and:
+
+  Execution tainted by AckisRecipeList while reading global Attune
+  Interface/AddOns/Attune/Attune.lua:4306 Attune_CheckComplete()
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Ackis OnInitialize registers /arl through AceConsole. Stock AceConsole writes
+SLASH_ACECONSOLE_* globals. That was the AttuneLang flood.
+
+After that slash write stopped, Ackis Core.lua and Interface\List.lua still
+wrote StaticPopupDialogs["ARL_*"] at file load, then called StaticPopup_Show.
+On Forever those writes taint the shared popup table. Later addon loads that
+run through Ackis AceAddon (Nova, Attune) then read their own globals while
+Ackis is the taint owner.
+
+Ackis OptionalDeps includes TomTom, so TomTom loads first and owns LibStub.
+That is a separate TomTom report.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  AckisRecipeList\libs\AceConsole-3.0\AceConsole-3.0.lua
+  AckisRecipeList\Core.lua
+  AckisRecipeList\Interface\List.lua
+  AckisRecipeList\libs\LibStub\LibStub.lua
+
+
+------------------------------------------------------------------------------
+3a. AceConsole-3.0.lua
+------------------------------------------------------------------------------
+
+Keep SlashCmdList. After the handler is set:
+
+```lua
+if hash_SlashCmdList then
+	hash_SlashCmdList["/"..command:upper()] = SlashCmdList[name]
+end
+```
+
+Do not write _G["SLASH_"..name.."1"]. /arl still runs ChatCommand.
+
+2027-01-01: patched AceConsole copies are MINOR 8. Stock copies that still
+write SLASH_* stay at MINOR 7 (Gargul, MaxDps, CanIMogIt, UFO). LibStub
+keeps the higher minor, so a patched AceConsole replaces a stock 7 copy
+even if the stock copy loaded first.
+
+
+------------------------------------------------------------------------------
+3b. Core.lua / List.lua  — old
+------------------------------------------------------------------------------
+
+```lua
+_G.StaticPopupDialogs["ARL_DisabledProfessionModuleDialog"] = { ... }
+_G.StaticPopup_Show("ARL_DisabledProfessionModuleDialog", text)
+```
+
+List.lua did the same for ARL_AllKnown / ARL_AllFiltered / ARL_AllExcluded /
+ARL_SearchFiltered.
+
+
+------------------------------------------------------------------------------
+3b. Core.lua / List.lua  — new
+------------------------------------------------------------------------------
+
+Do not write StaticPopupDialogs. Show an unnamed BackdropTemplate frame with
+the same text and an Okay button. Esc hides it through ForeverEscClose.
+
+```lua
+private.ShowAckisDialog(text)
+private.DismissAckisDialog()
+```
+
+List.lua empty-list popups call the same helper. Profession scan and /arl
+stay as they are.
+
+
+------------------------------------------------------------------------------
+3c. Nova / Attune readers
+------------------------------------------------------------------------------
+
+Nova module files now keep `local NIT = NIT` after NovaInstanceTracker.lua
+creates the addon table. Attune_CheckComplete and Attune_CheckProgress keep
+`local Attune = Attune` inside the function (Attune.lua main chunk is already
+at the Lua 5.1 local limit). Those locals stop the later global reads the
+08:18 log showed.

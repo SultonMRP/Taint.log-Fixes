@@ -1,0 +1,59 @@
+ShadowedUnitFrames global ShadowUF taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: ShadowedUnitFrames v4.6.18
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock v4.6.18 logged this on 2026-12-31.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by ShadowedUnitFrames while reading global ShadowUF
+  Interface/AddOns/ShadowedUnitFrames/ShadowedUnitFrames.lua:1576 ShowInfoPanel()
+
+Session 2026-12-31 23:28: 23 of those lines. Unit frames still show.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+ShadowedUnitFrames.lua:5 does ShadowUF = select(2, ...), which creates the
+global ShadowUF. ShowInfoPanel later reads ShadowUF.db. On Forever that
+addon-written global is tainted, so the read logs ShadowedUnitFrames.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  ShadowedUnitFrames\ShadowedUnitFrames.lua
+  other ShadowedUnitFrames files that read the global ShadowUF after load
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+-- old ShadowedUnitFrames.lua:5
+ShadowUF = select(2, ...)
+```
+
+```lua
+-- old ShowInfoPanel, line 1576
+	local infoID = ShadowUF.db.global.infoID or 0
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+```lua
+local _, ShadowUF = ...
+```
+
+Keep ShadowUF as the addon private table from the vararg. Other files in
+this addon already receive that table. Do not assign the global ShadowUF.
+ShowInfoPanel then reads the local / method table, not a tainted global.

@@ -1,0 +1,60 @@
+Slash macro-click taint — debug / repair report
+Date: 2027-01-01
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Character: Sulton Exiled
+Confirmed: 2027-01-01 09:06 taint.log after a macro / action-button click.
+Cleared: 2027-01-01 09:13, no taint.log after the 09:10 login.
+Local patch is TEMP. Re-apply after a CurseForge update.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by MuteSoundFile while reading global SLASH_MuteSoundFile1
+  Interface/AddOns/Blizzard_ChatFrameBase/Shared/ChatFrameUtil.lua:812
+
+Same ImportListToHash read for:
+  MuteSoundFile /msf /mutesoundfile
+  Leatrix_Sounds /lts /leasounds
+  GlowingBars /gb /glowingbars
+  Auctionator /auctionator /atr
+  !BugGrabber /buggrabber
+  IceHUD LibDogTag /dogtag /dog /dt
+  BugSack /bugsack
+
+The 09:01 LibStub lines were already gone. This log is the macro click.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Those addons still assigned SLASH_* globals. A macro runs chat ParseText.
+ChatFrameUtil ImportListToHash reads SLASH_KEY1, SLASH_KEY2, and so on.
+On Forever that read of an addon-written global logs taint.
+
+
+==============================================================================
+3. Files patched
+==============================================================================
+
+Keep SlashCmdList. Write hash_SlashCmdList["/CMD"] = handler.
+Do not assign SLASH_*.
+
+  MuteSoundFile\MuteSoundFile.lua
+  Leatrix_Sounds\Leatrix_Sounds.lua
+  GlowingBars\GlowingBars.lua
+  Auctionator\Source\SlashCmd\Main.lua
+  !BugGrabber\BugGrabber.lua
+  IceHUD\libs\LibDogTag-3.0\Help.lua
+  BugSack\core.lua
+  TankHelper\libs\D4Lib\D4Profiler.lua
+  TankHelper\libs\D4Lib\D4GuildMap.lua
+  TankHelper\libs\D4Lib\D4ErrorsUI.lua
+  TankHelper\libs\D4Lib\D4AtlasViewer.lua
+
+TankHelper D4 slash tags were not in the 09:06 log. They still wrote SLASH_*
+and are patched so the next macro click does not pick them up.
+
+09:13 check: no taint.log after that login.

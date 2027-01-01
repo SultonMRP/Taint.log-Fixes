@@ -1,0 +1,60 @@
+ForeverAuras keybinding label taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: ForeverAuras 1.4.85
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock 1.4.85 logged this on 2026-12-31.
+
+Bindings.xml needs a full client restart.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by ForeverAuras while reading global BINDING_HEADER_ForeverAuras
+  Interface/AddOns/Blizzard_SettingsDefinitions_Frame/Keybindings.lua:221
+
+Also BINDING_NAME_ForeverAurasTOGGLE, PROFILINGTOGGLE, PRINTPROFILING.
+The options / profiling keys still work.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+ForeverAuras.lua writes BINDING_HEADER_ForeverAuras and the three
+BINDING_NAME_ForeverAuras* labels. Keybindings reads those globals.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  ForeverAuras\ForeverAuras.lua
+  ForeverAuras\Bindings.xml
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+BINDING_HEADER_ForeverAuras = WeakAuras.displayName
+BINDING_NAME_ForeverAurasTOGGLE = L["Toggle Options Window"]
+BINDING_NAME_ForeverAurasPROFILINGTOGGLE = L["Toggle Performance Profiling Window"]
+BINDING_NAME_ForeverAurasPRINTPROFILING = L["Print Profiling Results"]
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+Delete those four assignments. Bindings.xml:
+
+```xml
+  <Binding name="ForeverAurasTOGGLE" category="ADDONS">
+    WeakAuras.OpenOptions()
+  </Binding>
+```
+
+Same category="ADDONS" on the profiling bindings. No header=.

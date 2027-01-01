@@ -1,0 +1,103 @@
+HealBot hooksecurefunc global taint — debug / repair report
+Date: 2027-01-01
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: HealBot 26.12.30
+Character that reproduced: Sulton Exiled
+Confirmed: 2027-01-01 08:18 taint.log still logged leftover PartyJoin hooks
+and HEALBOT_HEALBOT. Local patch is TEMP. Re-apply after a CurseForge update.
+
+Lua already in the TOC → /reload.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+2026-12-31:
+
+  Execution tainted by HealBot while reading global HealBot_Aura_Update_AllIcons
+  hooksecurefunc()
+
+2027-01-01 08:18, after the HBNS.Hook pass:
+
+  Execution tainted by HealBot while reading global HealBot_Forever_RefreshDebuffIconPreferences
+  hooksecurefunc()
+  Interface/AddOns/HealBot/HealBot_ForeverPartyJoin.lua:911
+
+Same for HealBot_Forever_SetWeakenedSoulNativeEnabled, HealBot_Aura_ConfigDebuffs,
+and HealBot_Options_Debuff_Reset.
+
+  Execution tainted by HealBot while reading global HEALBOT_HEALBOT
+  Interface/AddOns/HealBot/HealBot.lua:5450 HealBot_MMButton_Init()
+
+Heal frames still update. HealBot was disabled in AddOns.txt after that
+session; the 08:18 log still had these lines.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Most HealBot files already hook HBNS.Hook[name]. ForeverPartyJoin.lua still
+did:
+
+  hooksecurefunc(name, RefreshReserveDebuffs)
+
+with the global function name string. hooksecurefunc looks up that global.
+On Forever the addon-written function is tainted, so the hook logs HealBot.
+
+HealBot_Aura_ConfigDebuffs and HealBot_Options_Debuff_Reset were already on
+HBNS.Hook. The two Forever debuff functions in HealBot_CombatAuras.lua were
+not published onto that table.
+
+HealBot.lua later reads the locale global HEALBOT_HEALBOT in MMButton_Init.
+A file-load local stops that later read.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  HealBot\HealBot_ForeverPartyJoin.lua
+  HealBot\HealBot_CombatAuras.lua
+  HealBot\HealBot.lua
+  earlier pass: Healbot_Aura.lua, HealBot_CombatAuras.lua, other HBHook files
+
+
+------------------------------------------------------------------------------
+3a. ForeverPartyJoin.lua  — old
+------------------------------------------------------------------------------
+
+```lua
+if type(_G[name])=="function" then hooksecurefunc(name,RefreshReserveDebuffs) end
+```
+
+
+------------------------------------------------------------------------------
+3a. ForeverPartyJoin.lua  — new
+------------------------------------------------------------------------------
+
+```lua
+HBHook("HealBot_Forever_RefreshDebuffIconPreferences",RefreshReserveDebuffs)
+HBHook("HealBot_Forever_SetWeakenedSoulNativeEnabled",RefreshReserveDebuffs)
+HBHook("HealBot_Aura_ConfigDebuffs",RefreshReserveDebuffs)
+HBHook("HealBot_Options_Debuff_Reset",RefreshReserveDebuffs)
+```
+
+Publish the two CombatAuras functions with no new main-chunk locals:
+
+```lua
+HBNS.Hook.HealBot_Forever_RefreshDebuffIconPreferences = HealBot_Forever_RefreshDebuffIconPreferences
+HBNS.Hook.HealBot_Forever_SetWeakenedSoulNativeEnabled = HealBot_Forever_SetWeakenedSoulNativeEnabled
+```
+
+
+------------------------------------------------------------------------------
+3b. HealBot.lua
+------------------------------------------------------------------------------
+
+```lua
+local HEALBOT_HEALBOT = HEALBOT_HEALBOT
+```
+
+Locale files still set the global. Later HealBot.lua reads use the local.

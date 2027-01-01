@@ -1,0 +1,88 @@
+Attune global table taint — debug / repair report
+Date: 2027-01-01
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: Attune 16001-55
+Character that reproduced: Sulton Exiled
+Confirmed: 2027-01-01 08:18 still logged AckisRecipeList while Attune.lua
+read global Attune. Local patch is TEMP. Re-apply after a CurseForge update.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by Attune while reading global Attune_Data
+  Interface/AddOns/Attune/AttuneData.lua:4079
+
+Also Attune_DB and Attune_FillCompletedAttune. The attunement window still
+opens. (The larger AttuneLang flood at login is owned by AckisRecipeList;
+see AckisRecipeList_load_taint.txt.)
+
+2027-01-01 08:18:
+
+  Execution tainted by AckisRecipeList while reading global Attune
+  Interface/AddOns/Attune/Attune.lua:4306 Attune_CheckComplete()
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Attune.lua writes:
+
+  Attune_Data = {}
+  AttuneLang = LibStub("AceLocale-3.0"):GetLocale("Attune")
+
+AttuneData.lua later reads Attune_Data.steps and AttuneLang. On Forever those
+addon-written globals are tainted.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  Attune\Attune.lua
+  Attune\AttuneData.lua
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+-- Attune.lua:308-309
+Attune_Data = {};
+AttuneLang = LibStub("AceLocale-3.0"):GetLocale("Attune")
+```
+
+```lua
+-- AttuneData.lua:4079-4081
+	local steps = Attune_Data.steps
+	local attunes = Attune_Data.attunes
+	local expac = AttuneLang["World of Warcraft"]
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+```lua
+local Attune_Data = {}
+local AttuneLang = LibStub("AceLocale-3.0"):GetLocale("Attune")
+Attune.Data = Attune_Data
+Attune.Lang = AttuneLang
+```
+
+AttuneData.lua should read Attune.Data / Attune.Lang, or receive those tables
+as locals. Keep SavedVariables names in the TOC. Stop reading the globals
+Attune_Data and AttuneLang after load.
+
+Attune.lua main chunk is already at the Lua 5.1 local limit. Do not add
+`local Attune = Attune` at file scope. Capture it inside the functions the
+log named:
+
+```lua
+function Attune_CheckComplete(newComplete, quiet)
+	local Attune = Attune
+```
+
+Same first line in Attune_CheckProgress.

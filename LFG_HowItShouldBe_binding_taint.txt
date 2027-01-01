@@ -1,0 +1,49 @@
+LFG - How It Should Be keybinding label taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: LFG - How It Should Be
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship.
+
+Bindings.xml needs a full client restart.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by LFG - How It Should Be while reading global BINDING_HEADER_LFGHOWITSHOULDBE
+  Interface/AddOns/Blizzard_SettingsDefinitions_Frame/Keybindings.lua:221
+
+Also BINDING_NAME_LFGHOWITSHOULDBE_TOGGLE. The LFG window still opens.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Browse.lua writes BINDING_HEADER_LFGHOWITSHOULDBE and
+BINDING_NAME_LFGHOWITSHOULDBE_TOGGLE. Keybindings reads those globals.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  LFG - How It Should Be\Browse.lua
+  LFG - How It Should Be\Bindings.xml
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+BINDING_HEADER_LFGHOWITSHOULDBE = "LFG - How It Should Be"
+BINDING_NAME_LFGHOWITSHOULDBE_TOGGLE = "Open LFG - How It Should Be"
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+Delete those assignments. Bindings.xml category="ADDONS".

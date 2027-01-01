@@ -1,0 +1,59 @@
+Bartender4 keybinding label taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: Bartender4 4.19.3
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock 4.19.3 logged this on 2026-12-31.
+
+Bindings.xml needs a full client restart.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by Bartender4 while reading global BINDING_NAME_CLICK BT4Button1:Keybind
+  Interface/AddOns/Blizzard_SharedXML/BindingUtil.lua:143
+
+Also BINDING_NAME_BTTOGGLEACTIONBARLOCK. Session 2026-12-31 23:28: 354
+Bartender4 lines, 352 of them BINDING_NAME_CLICK. Bars and the lock key still
+work. Options → Keybindings reads the tainted labels.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Bartender4.lua writes BINDING_HEADER_Bartender4, BINDING_NAME_BTTOGGLEACTIONBARLOCK,
+and a BINDING_NAME_CLICK ... label for every bar button. TotemBar.lua writes
+BINDING_HEADER_BT4TOTEM and more CLICK labels. BindingUtil reads those globals
+when the keybind list is built.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  Bartender4\Bartender4.lua
+  Bartender4\TotemBar.lua
+  Bartender4\Bindings.xml   set category="ADDONS" on each Binding; drop custom header=
+
+------------------------------------------------------------------------------
+3a. old (stock writes the log read)
+------------------------------------------------------------------------------
+
+```lua
+BINDING_HEADER_Bartender4 = "Bartender4"
+BINDING_NAME_BTTOGGLEACTIONBARLOCK = BINDING_NAME_TOGGLEACTIONBARLOCK
+_G[("BINDING_NAME_CLICK BT4Button%d:Keybind"):format(...)] = ...
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+Delete every BINDING_HEADER_* and BINDING_NAME_* assignment in Bartender4.lua
+and TotemBar.lua. In Bindings.xml use category="ADDONS" and no custom header=.
+
+The lock key and CLICK BT4Button binds still fire. The keybind list shows the
+raw binding names. BindingUtil no longer reads addon-written BINDING_* globals.

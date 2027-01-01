@@ -1,0 +1,56 @@
+IncognitoResurrected options dropdown taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: IncognitoResurrected 2.0.1
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock 2.0.1 logged this on 2026-12-31.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by IncognitoResurrected while reading global UIDROPDOWNMENU_MENU_LEVEL
+  Interface/AddOns/Blizzard_SharedXML/Mainline/UIDropDownMenu.lua:54
+
+Session 2026-12-31 23:28: 6 of those lines. Options still open.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+AddDropdown builds a UIDropDownMenu and initializes it. That writes
+UIDROPDOWNMENU_MENU_LEVEL.
+
+Stack from the log:
+
+  UIDropDownMenu.lua:80
+  IncognitoResurrected/IncognitoResurrected_Options.lua:183 AddDropdown()
+  IncognitoResurrected/IncognitoResurrected_Options.lua:314
+  IncognitoResurrected/IncognitoResurrected.lua:724 OnAddonLoaded()
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  IncognitoResurrected\IncognitoResurrected_Options.lua   AddDropdown
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+Stock AddDropdown (called at line 183) creates a UIDropDownMenuTemplate
+widget and calls UIDropDownMenu_Initialize.
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+Replace AddDropdown with a cycle Button over the same items list. On click,
+advance the index, write the saved key, and SetText to the current item.
+Do not call UIDropDownMenu_Initialize.
+
+The partial / bracket options still change. Blizzard's dropdown menu level
+is never written.

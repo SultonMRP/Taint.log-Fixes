@@ -1,0 +1,64 @@
+TalentsForeverBook binding and frame taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: TalentsForeverBook 0.38.43.20261231
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship.
+
+Bindings.xml needs a full client restart.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by TalentsForeverBook while reading global BINDING_HEADER_TALENTSFOREVERBOOK
+  Interface/AddOns/Blizzard_SettingsDefinitions_Frame/Keybindings.lua:221
+
+Also BINDING_NAME_TALENTSFOREVERBOOK_TOGGLE / NEXT, and
+TalentsForeverBookFrame from UIParentPanelManager CloseWindows.
+The planner still opens.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Core.lua writes BINDING_HEADER_TALENTSFOREVERBOOK. UI.lua writes the
+BINDING_NAME_* labels and later reads BINDING_HEADER_TALENTSFOREVERBOOK
+(lines 5278 and 5289). UI.lua also creates named frame TalentsForeverBookFrame.
+CloseWindows reads that global.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  TalentsForeverBook\Core.lua
+  TalentsForeverBook\UI.lua
+  TalentsForeverBook\Bindings.xml
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+BINDING_HEADER_TALENTSFOREVERBOOK = "Talents Forever"
+BINDING_NAME_TALENTSFOREVERBOOK_TOGGLE = L["Open or close the planner"]
+BINDING_NAME_TALENTSFOREVERBOOK_NEXT = L["Apply the next planned point"]
+```
+
+```lua
+F = Native("Frame", "TalentsForeverBookFrame", UIParent, "PortraitFrameTemplate")
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+Delete the BINDING_* writes. Bindings.xml category="ADDONS", no header=.
+UI.lua help text can say the raw binding name instead of reading
+BINDING_HEADER_TALENTSFOREVERBOOK.
+
+Create the planner with a nil name and keep it on a local / UI field. Do not
+put TalentsForeverBookFrame on UISpecialFrames.

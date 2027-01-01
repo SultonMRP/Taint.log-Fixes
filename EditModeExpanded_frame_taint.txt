@@ -1,0 +1,71 @@
+EditModeExpanded named-frame taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: EditModeExpanded 12.1-030
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock 12.1-030 logged this on 2026-12-31.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by EditModeExpanded while reading global EditModeManagerExpandedFrame
+  Interface/AddOns/EditModeExpanded/libs/EditModeExpanded-1.0/EditModeExpanded-1.0.lua:410
+
+Session 2026-12-31 23:28: 28 of those lines. Edit Mode still opens.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+EditModeExpanded-1.0.lua:1016 creates:
+
+  CreateFrame("Frame", "EditModeManagerExpandedFrame", UIParent, "VerticalLayoutFrame")
+
+That writes the global EditModeManagerExpandedFrame. Line 410 later reads
+EditModeManagerExpandedFrame.AccountSettings. On Forever the named create
+taints the global, so the later read logs EditModeExpanded.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  EditModeExpanded\libs\EditModeExpanded-1.0\EditModeExpanded-1.0.lua
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+-- old EditModeExpanded-1.0.lua:1015-1016
+    if not EditModeManagerExpandedFrame then
+        CreateFrame("Frame", "EditModeManagerExpandedFrame", UIParent, "VerticalLayoutFrame")
+```
+
+```lua
+-- old line 410
+    local scrollChild = EditModeManagerExpandedFrame.AccountSettings:GetScrollChild()
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+```lua
+    if not expandedFrame then
+        expandedFrame = CreateFrame("Frame", nil, UIParent, "VerticalLayoutFrame")
+    end
+```
+
+```lua
+    local scrollChild = expandedFrame.AccountSettings:GetScrollChild()
+```
+
+Use the local / library field everywhere this file currently reads
+EditModeManagerExpandedFrame. Edit Mode still gets the extra panel.
+
+2027-01-01: patched EditModeExpanded-1.0 is MINOR 124 so it outranks
+stock 123 if another copy of that library loads.

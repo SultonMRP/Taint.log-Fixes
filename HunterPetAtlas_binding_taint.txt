@@ -1,0 +1,51 @@
+HunterPetAtlas keybinding label taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: HunterPetAtlas 1.4.0
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship.
+
+Bindings.xml needs a full client restart.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by HunterPetAtlas while reading global BINDING_NAME_HUNTERPETATLAS_TOGGLE
+  Interface/AddOns/Blizzard_SharedXML/BindingUtil.lua:143
+
+Also BINDING_NAME_CLICK for the feed button. The atlas window still opens.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Locales/Final.lua writes BINDING_HEADER_HUNTERPETATLAS,
+BINDING_NAME_HUNTERPETATLAS_TOGGLE, and the CLICK feed label. BindingUtil
+reads those globals.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  HunterPetAtlas\Locales\Final.lua
+  HunterPetAtlas\Bindings.xml
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+BINDING_HEADER_HUNTERPETATLAS = "Hunter Pet Atlas"
+BINDING_NAME_HUNTERPETATLAS_TOGGLE = ns.L.BINDING_TOGGLE
+_G["BINDING_NAME_CLICK HunterPetAtlasFeedButton:LeftButton"] = ns.L.BINDING_FEED
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+Delete those assignments. Bindings.xml category="ADDONS".

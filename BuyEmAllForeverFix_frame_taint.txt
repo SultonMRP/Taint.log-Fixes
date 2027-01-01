@@ -1,0 +1,55 @@
+BuyEmAllForeverFix named-frame taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: BuyEmAllForeverFix 0.1.1
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock 0.1.1 logged this on 2026-12-31.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by BuyEmAllForeverFix while reading global BuyEmAllForeverFixFrame
+  Interface/AddOns/Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:1109
+
+Stack is CloseWindows on PLAYER_ENTERING_WORLD. The buy panel still opens.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+UI.lua creates:
+
+  CreateFrame("Frame", "BuyEmAllForeverFixFrame", UIParent, "BackdropTemplate")
+
+The named create taints _G.BuyEmAllForeverFixFrame. CloseWindows reads that
+global when it walks Escape-close frames.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  BuyEmAllForeverFix\UI.lua
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+local panel = CreateFrame("Frame", "BuyEmAllForeverFixFrame", UIParent, "BackdropTemplate")
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+```lua
+local panel = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+Addon.panel = panel
+```
+
+Do not put "BuyEmAllForeverFixFrame" on UISpecialFrames. Close on Escape with
+a keyboard handler on panel that propagates every key other than Esc.

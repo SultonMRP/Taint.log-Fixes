@@ -1,0 +1,55 @@
+CompassHUD keybinding label taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: CompassHUD 2.6.3
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship.
+
+Bindings.xml needs a full client restart.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by CompassHUD while reading global BINDING_NAME_COMPASSHUD_SUPERTRACK
+  Interface/AddOns/Blizzard_SharedXML/BindingUtil.lua:143
+
+  Execution tainted by CompassHUD while reading global CompassHUD
+  Interface/AddOns/Blizzard_SettingsDefinitions_Frame/Keybindings.lua:221
+
+The supertrack key still works.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Init.lua writes BINDING_HEADER_COMPASSHUD and
+BINDING_NAME_COMPASSHUD_SUPERTRACK. Bindings.xml calls
+CompassHUD.SupertrackMinimapIcon(); Keybindings.lua:221 reads the global
+CompassHUD while building that binding.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  CompassHUD\Init.lua
+  CompassHUD\Bindings.xml
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+BINDING_HEADER_COMPASSHUD = "CompassHUD"
+BINDING_NAME_COMPASSHUD_SUPERTRACK = "Toggle Supertracking for Minimap icon"
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+Delete those assignments. Bindings.xml category="ADDONS". Keep the click
+handler the XML already calls.

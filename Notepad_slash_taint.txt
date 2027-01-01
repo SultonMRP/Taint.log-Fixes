@@ -1,0 +1,63 @@
+Notepad slash-command taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: Notepad 1.5.9
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh login taint.log after an author ship.
+
+Re-apply the hunks in §3 after a CurseForge update. Lua already in the TOC → /reload.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+At login, Blizzard chat slash import reads SLASH_Notepad_Toggle1 and
+SLASH_Notepad_Toggle2. /notepad and /np still open the window if
+SlashCmdList.Notepad_Toggle is set.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Init.lua assigns the SLASH_* globals. Forever ChatFrameUtil copies slash tags
+by reading those globals. Keep SlashCmdList. Put the handler function on
+hash_SlashCmdList under "/NOTEPAD" and "/NP".
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  Notepad\Init.lua
+
+Lua already in the TOC → /reload.
+
+
+------------------------------------------------------------------------------
+3a. Notepad\Init.lua  — old (1.5.9 stock)
+------------------------------------------------------------------------------
+
+```lua
+-- old Init.lua:4-6
+SlashCmdList["Notepad_Toggle"] = Notepad_Toggle
+SLASH_Notepad_Toggle1 = "/notepad"
+SLASH_Notepad_Toggle2 = "/np"
+```
+
+------------------------------------------------------------------------------
+3a. Notepad\Init.lua  — new
+------------------------------------------------------------------------------
+
+```lua
+-- new Init.lua
+SlashCmdList["Notepad_Toggle"] = Notepad_Toggle
+if hash_SlashCmdList then
+    hash_SlashCmdList["/NOTEPAD"] = SlashCmdList["Notepad_Toggle"]
+    hash_SlashCmdList["/NP"] = SlashCmdList["Notepad_Toggle"]
+end
+```
+
+/notepad and /np still toggle the window. Chat import no longer reads addon
+SLASH_* globals.

@@ -1,0 +1,65 @@
+NovaInstanceTracker named-frame taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: NovaInstanceTracker 2.38
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock 2.38 logged this on 2026-12-31.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by NovaInstanceTracker while reading global NITInstanceFrame
+  Interface/AddOns/Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:1109
+
+Same for NITAltsFrame, NITCopyFrame, NITPostInstanceStatsFrame,
+NITTradeCopyFrame, NITTradeLogFrame. Stack is CloseWindows on
+PLAYER_ENTERING_WORLD. The instance window still opens.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+NovaInstanceTracker.lua creates named frames:
+
+  CreateFrame("ScrollFrame", "NITInstanceFrame", UIParent, ...)
+
+CreateFrame with a global name taints _G.NITInstanceFrame. CloseWindows
+walks Escape-close names and reads that global. Stock also writes
+SLASH_NOVALUACMD1 and the other Nova slash globals.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  NovaInstanceTracker\NovaInstanceTracker.lua
+  NovaInstanceTracker\Modules\Data.lua   slash writes
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+local NITInstanceFrame = CreateFrame("ScrollFrame", "NITInstanceFrame", UIParent, ...)
+tinsert(UISpecialFrames, "NITInstanceFrame")
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+```lua
+local NITInstanceFrame = CreateFrame("ScrollFrame", nil, UIParent, ...)
+NIT.InstanceFrame = NITInstanceFrame
+```
+
+Do not tinsert the name into UISpecialFrames. Close on Escape with a
+keyboard handler that propagates every key other than Esc, and only enable
+the keyboard out of combat. Keep a file-local NITInstanceFrame for the rest
+of this file.
+
+Slash: drop SLASH_NOVALUACMD1 and the other SLASH_* writes; put the handler
+function on hash_SlashCmdList["/LUA"] and the other uppercase tags.

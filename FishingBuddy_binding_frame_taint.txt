@@ -1,0 +1,58 @@
+FishingBuddy binding and frame taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: FishingBuddy 1.0.14
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship.
+
+Bindings.xml needs a full client restart.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by FishingBuddy while reading global BINDING_NAME_TOGGLEFISHINGBUDDY_OUT
+  Interface/AddOns/Blizzard_SharedXML/BindingUtil.lua:143
+
+Also FishingBuddyFrame and FishingWatchTab from UIParentPanelManager
+CloseWindows. The fishing window still opens.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Locale files write BINDING_HEADER_FISHINGBUDDY_BINDINGS and
+BINDING_NAME_TOGGLEFISHINGBUDDY_* . BindingUtil reads those names.
+The main window and watch tab are named frames; CloseWindows reads those
+globals.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  FishingBuddy\locale\localization.enUS.lua
+  FishingBuddy\FBOLoc\localization*.lua
+  FishingBuddy Bindings.xml
+  FishingBuddy frame creates for FishingBuddyFrame and FishingWatchTab
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+BINDING_HEADER_FISHINGBUDDY_BINDINGS = "#NAME#"
+BINDING_NAME_TOGGLEFISHINGBUDDY_OUT = ...
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+Delete every BINDING_HEADER_* and BINDING_NAME_* assignment in the locale
+files. Bindings.xml category="ADDONS".
+
+Create FishingBuddyFrame and FishingWatchTab with nil names, keep them on
+locals, and do not put those names on UISpecialFrames.

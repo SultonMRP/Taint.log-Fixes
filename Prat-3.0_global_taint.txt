@@ -1,0 +1,123 @@
+Prat-3.0 global taint — debug / repair report
+Date: 2027-01-01
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: Prat-3.0
+Character that reproduced: Sulton Exiled
+Confirmed: 2027-01-01 08:18 taint.log. Private Debug Tool dump 08:30:47 after the
+function-value hook. Local patch is TEMP. Re-apply after a CurseForge update.
+
+Lua already in the TOC → /reload. Then Private Debug Tool dump.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+2026-12-31:
+
+  Execution tainted by Prat-3.0 while reading global Prat
+  Interface/AddOns/Prat-3.0/modules/Achievements.lua:154
+
+2027-01-01 08:18:
+
+  Execution tainted by Prat-3.0 while reading global AceGUIWidgetLSMlists
+  Interface/AddOns/Prat-3.0/modules/Font.lua:102
+
+  Execution tainted by Prat-3.0 while reading global FCF_Close
+  hooksecurefunc()
+  Interface/AddOns/OneForAll/UI/ChatHide.lua:153
+
+2027-01-01 08:30 Private Debug Tool dump, after hooking the FCF_Close function value:
+
+  Prat-3.0/addon/addon.lua:451: Usage: hooksecurefunc([table,] "function", hookfunc)
+  Prat-3.0/modules/ChatTabs.lua:298: same Usage error
+  OneForAll/UI/ChatHide.lua:154: same Usage error
+  Prat-3.0/modules/ChatTabs.lua:441: chatAlertCleanupActions is nil
+
+Chat modules still load. Font / sound dropdowns still need the media lists.
+Chat close must keep working.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+addon/addon.lua does Prat = private. Modules that still read the global Prat
+log that name. Modules already take Prat from the addon vararg.
+
+Prat Libs\AceGUI-3.0-SharedMediaWidgets\...\prototypes.lua writes the global
+AceGUIWidgetLSMlists. Font.lua, Sounds.lua, CustomFilters.lua, and
+SideTabs.lua then read that global for AceConfig values. On Forever the
+addon-written table is tainted.
+
+addon.lua SecureHook("FCF_Close") looks up the Blizzard global. That taints
+FCF_Close. OneForAll later hooksecurefunc("FCF_Close") and the 08:18 log
+named Prat.
+
+This Forever client rejects hooksecurefunc(functionValue, handler). The
+usage string is:
+
+  hooksecurefunc([table,] "function", hookfunc)
+
+A bare function as the first argument errors. ChatTabs enable then stops
+before chatAlertCleanupActions is created, and FCFTab_UpdateAlpha hits nil.
+
+Other addons (CompassHUD, AtlasLoot options, IceHUD) still read
+AceGUIWidgetLSMlists. Keep the prototypes write so those dropdowns work.
+Prat's own modules should read LibSharedMedia HashTable instead.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  Prat-3.0\modules\Font.lua
+  Prat-3.0\modules\Sounds.lua
+  Prat-3.0\modules\CustomFilters.lua
+  Prat-3.0\modules\SideTabs.lua
+  Prat-3.0\addon\addon.lua
+  Prat-3.0\modules\ChatTabs.lua
+
+
+------------------------------------------------------------------------------
+3a. LSM lists  — old
+------------------------------------------------------------------------------
+
+```lua
+values = AceGUIWidgetLSMlists.font,
+```
+
+
+------------------------------------------------------------------------------
+3a. LSM lists  — new
+------------------------------------------------------------------------------
+
+```lua
+values = LibStub("LibSharedMedia-3.0"):HashTable("font"),
+```
+
+Sounds / CustomFilters use HashTable("sound"). Same live tables the LSM
+widgets already use.
+
+
+------------------------------------------------------------------------------
+3b. FCF_Close  — working hook on this client
+------------------------------------------------------------------------------
+
+Keep the string-name post-hook. Do not pass the function value.
+
+```lua
+self:SecureHook("FCF_Close")
+```
+
+ChatTabs creates chatAlertCleanupActions before those hooks, and guards a
+nil table in FCFTab_UpdateAlpha.
+
+OneForAll ChatHide uses the same working form:
+
+```lua
+hooksecurefunc("FCF_Close", handler)
+```
+
+That string read can still log FCF_Close taint. The function-value hook
+does not run on this client.

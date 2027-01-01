@@ -1,0 +1,54 @@
+Prat-3.0 keybinding label taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: Prat-3.0 r126
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock r126 logged this on 2026-12-31.
+
+Bindings.xml needs a full client restart.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by Prat-3.0 while reading global BINDING_NAME_say
+  Interface/AddOns/Blizzard_SharedXML/BindingUtil.lua:143
+
+Same for guild, party, raid, officer, whisper, yell, instance, raidwarn,
+SmartGroup, NextTab, and one..nine. Chat modules still work.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+modules/Keybindings.lua writes BINDING_HEADER_Prat and BINDING_NAME_say (and
+the other channel / tab names). BindingUtil reads those globals.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  Prat-3.0\modules\Keybindings.lua
+  Prat-3.0\Bindings.xml   category="ADDONS", no custom header=
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+BINDING_HEADER_Prat = PL["Prat Keybindings"]
+BINDING_NAME_say = PL["Say"]
+BINDING_NAME_guild = PL["Guild Channel"]
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+Delete every BINDING_HEADER_* and BINDING_NAME_* assignment in Keybindings.lua.
+Keep the Bindings.xml actions. Use category="ADDONS".
+
+Channel keys still work. The keybind list shows the raw binding names.

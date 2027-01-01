@@ -1,0 +1,58 @@
+Leatrix_Sounds global API taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: Leatrix_Sounds 1.60.48
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock 1.60.48 logged this on 2026-12-31.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by Leatrix_Sounds while reading global LeaSoundsGlobalAPI
+  Interface/AddOns/Leatrix_Sounds/Leatrix_Sounds.lua:165
+
+Also a read of global F3hIbCHz0Iqr0gqb1 attributed to Leatrix_Sounds.
+Sound mutes still apply.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Leatrix_Sounds.lua:194 writes _G.LeaSoundsGlobalAPI = {}. Line 165 later
+reads Leatrix_Sounds (and the API table) while building the mute list. On
+Forever those addon-written globals are tainted.
+
+F3hIbCHz0Iqr0gqb1 is an obfuscated global this addon writes; the same rule
+applies: a later read of that name is tainted.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  Leatrix_Sounds\Leatrix_Sounds.lua
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+-- old line 194
+		_G.LeaSoundsGlobalAPI = {}
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+```lua
+		local LeaSoundsGlobalAPI = {}
+```
+
+If Leatrix Plus must call MuteAgain / GetSoundFile, publish those two
+functions through a documented API that Plus reads once at load, or have
+Plus call a local the two addons share. Do not leave a mutable global that
+this file later reads. Keep the obfuscated helper on a local as well.

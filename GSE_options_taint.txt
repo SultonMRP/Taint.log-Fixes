@@ -1,0 +1,66 @@
+GSE GSEOptions global taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: GSE 3.3.43
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock 3.3.43 logged this on 2026-12-31.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by GSE while reading global GSEOptions
+  Interface/AddOns/GSE/API/OneOffEvents.lua:43 PerformOneOffEvents()
+
+SavedVariables still load. Sequence buttons still fire.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+GSE SavedVariables name is GSEOptions. After load, GSE writes and reads the
+global GSEOptions (InitialOptions.lua:170 GSEOptions = {}).
+PerformOneOffEvents reads GSEOptions.SequenceBaseIcons and the other option
+fields. On Forever the addon-touched SavedVariables global is tainted, so
+those reads log GSE.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  GSE\API\InitialOptions.lua
+  GSE\API\OneOffEvents.lua
+  other GSE files that read GSEOptions after VARIABLES_LOADED
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+-- InitialOptions.lua:170
+    GSEOptions = {}
+```
+
+```lua
+-- OneOffEvents.lua reads GSEOptions.*
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+```lua
+local GSEOptions = GSEOptions
+if not GSEOptions then
+    GSEOptions = {}
+    _G.GSEOptions = GSEOptions
+end
+GSE.Options = GSEOptions
+```
+
+Capture the SavedVariables table once at file load into a local / GSE.Options.
+Later functions read GSE.Options, not the global GSEOptions. The SavedVariables
+name in the TOC stays GSEOptions so the client still saves the table.

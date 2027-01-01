@@ -1,0 +1,50 @@
+GatherMate2 keybinding label taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: GatherMate2 1.52.8
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship.
+
+Bindings.xml needs a full client restart.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by GatherMate2 while reading global BINDING_NAME_TOGGLE_GATHERMATE2_MINIMAPICONS
+  Interface/AddOns/Blizzard_SharedXML/BindingUtil.lua:143
+
+Also BINDING_NAME_TOGGLE_GATHERMATE2_MAINMAPICONS. Map icons still toggle.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Config.lua writes BINDING_HEADER_GatherMate2 and the two BINDING_NAME_TOGGLE_*
+labels. BindingUtil reads those globals.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  GatherMate2\Config.lua
+  GatherMate2\Bindings.xml
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+BINDING_HEADER_GatherMate2 = "GatherMate2"
+BINDING_NAME_TOGGLE_GATHERMATE2_MINIMAPICONS = L["Keybind to toggle Minimap Icons"]
+BINDING_NAME_TOGGLE_GATHERMATE2_MAINMAPICONS = L["Keybind to toggle Worldmap Icons"]
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+Delete those assignments. Bindings.xml category="ADDONS".

@@ -1,0 +1,73 @@
+Bagnon binding and bag-frame taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: Bagnon 12.1.20  +  BagBrother
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock 12.1.20 logged this on 2026-12-31.
+
+Bindings.xml needs a full client restart.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by Bagnon while reading global BINDING_NAME_BAGNON_TOGGLE
+  Interface/AddOns/Blizzard_SharedXML/BindingUtil.lua:143
+
+Also BINDING_NAME_BAGNON_BANK_TOGGLE, VAULT, GUILD.
+
+  Execution tainted by Bagnon while reading global Bagnon
+  Interface/AddOns/Blizzard_SettingsDefinitions_Frame/Keybindings.lua:221
+
+  Execution tainted by Bagnon while reading global BagnonInventory1
+  Interface/AddOns/Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:1109
+
+Bags still open. Keybindings and Escape-close read the tainted names.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Three separate reads:
+
+1. Lua writes BINDING_NAME_BAGNON_* (BagBrother slash/binding setup).
+2. Bindings.xml runs Bagnon.Frames:Toggle(...). Keybindings.lua:221 reads
+   the global Bagnon while building that binding.
+3. CloseWindows reads _G["BagnonInventory1"] for the named bag frame
+   (UISpecialFrames / named panel path).
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  Bagnon\Bindings.xml
+  BagBrother binding-label writes
+  BagBrother frame create / UISpecialFrames for BagnonInventory1
+
+------------------------------------------------------------------------------
+3a. new — bindings
+------------------------------------------------------------------------------
+
+Delete BINDING_NAME_BAGNON_* Lua writes. Bindings.xml:
+
+```xml
+	<Binding name="BAGNON_TOGGLE" category="ADDONS">
+		Bagnon.Frames:Toggle('inventory')
+	</Binding>
+```
+
+Keep the Bagnon table on a local in the files that can. The binding body
+still has to name something the XML can call; a Saved click handler global
+is worse than the table. The label globals are the ones BindingUtil logs.
+
+------------------------------------------------------------------------------
+3b. new — BagnonInventory1
+------------------------------------------------------------------------------
+
+Create the inventory frame with a nil name, keep it on Bagnon.Frames, and
+do not put "BagnonInventory1" on UISpecialFrames. Close on Escape with a
+keyboard handler that propagates every key other than Esc, and only enable
+the keyboard out of combat.

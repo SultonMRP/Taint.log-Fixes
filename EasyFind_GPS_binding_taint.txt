@@ -1,0 +1,52 @@
+EasyFind_GPS keybinding label taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: EasyFind_GPS 1.21.0
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship.
+
+Bindings.xml needs a full client restart.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by EasyFind_GPS while reading global BINDING_NAME_EASYFIND_GPS_FOCUSED_QUEST
+  Interface/AddOns/Blizzard_SharedXML/BindingUtil.lua:143
+
+Also BINDING_NAME_CLICK EasyFindGPSTarget:LeftButton. GPS still tracks.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+QuestDirections.lua writes BINDING_NAME_EASYFIND_GPS_FOCUSED_QUEST.
+Arrow.lua writes BINDING_HEADER_EASYFIND_GPS and the CLICK target label.
+BindingUtil reads those globals.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  EasyFind_GPS\QuestDirections.lua
+  EasyFind_GPS\Arrow.lua
+  EasyFind_GPS\Bindings.xml
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+_G["BINDING_NAME_EASYFIND_GPS_FOCUSED_QUEST"] = L["GPS_FOCUSED_QUEST_BIND"]
+_G["BINDING_HEADER_EASYFIND_GPS"] = "EasyFind GPS"
+_G["BINDING_NAME_CLICK EasyFindGPSTarget:LeftButton"] = ns.L["GPS_TARGET_BIND"]
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+Delete those assignments. Bindings.xml category="ADDONS".

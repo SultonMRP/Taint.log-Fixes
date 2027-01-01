@@ -1,0 +1,14 @@
+TomTom_cooltip_frame_taint.txt does this code outdate, 2027-01-01 refer to Plater_cooltip_frame_taint.txt
+
+TomTom GameCooltip frame taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: TomTom v4.5.0-release
+Character that reproduced: Sulton Exiled
+
+This report blamed TomTom for GameCooltipFrame1/2. Those frames are created
+by Plater libs\DF\cooltip.lua (Details ships the same DF copy; Details was
+disabled on 2027-01-01). TomTom has no GameCooltip CreateFrame. The 08:18
+log still said TomTom because LibStub / load taint was attributed to TomTom.
+
+Use Plater_cooltip_frame_taint.txt.

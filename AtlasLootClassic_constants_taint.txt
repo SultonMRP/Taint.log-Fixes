@@ -1,0 +1,110 @@
+AtlasLootClassic shared constant taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: AtlasLootClassic v1.8.6  +  AtlasLootClassic_Collections / DungeonsAndRaids
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock 1.8.6 logged this on 2026-12-31.
+
+Re-apply the hunks in §3 after a CurseForge update. Lua already in the TOC → /reload.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by AtlasLootClassic while reading global ATLASLOOT_IT_AMOUNT2
+  Interface/AddOns/AtlasLootClassic_Collections/data.lua:311
+
+Same pattern for ATLASLOOT_IT_AMOUNT1, ATLASLOOT_IT_HORDE, ATLASLOOT_IT_ALLIANCE,
+ATLASLOOT_DUNGEON_COLOR, ATLASLOOT_RAID20_COLOR, ATLASLOOT_RAID40_COLOR, and the
+other ATLASLOOT_*_COLOR globals. Session 2026-12-31 23:28: 751 AtlasLootClassic
+lines, 698 of them ATLASLOOT_IT_AMOUNT2. Loot lists still draw.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Constants.lua writes those names as real globals:
+
+  ATLASLOOT_IT_AMOUNT2 = 904
+  ATLASLOOT_DUNGEON_COLOR = { 0, 0, 0.3, 1 }
+
+Load-on-demand data files then read the globals:
+
+  { 1, 272437, REAL_ID, [ATLASLOOT_IT_AMOUNT2] = 125 }
+
+On Forever an addon-written global is tainted. The data module load runs
+tainted, and SourceTips / button code that later reads the same names stays
+tainted.
+
+Stack from the log:
+
+  AtlasLootClassic_Collections/data.lua:311
+  pcall()
+  AtlasLootClassic/SourceTips.lua:335
+
+and at login:
+
+  AtlasLootClassic_DungeonsAndRaids/data.lua:49
+  LoadAddOn()
+  AtlasLootClassic/Loader.lua:204 LoadModule()
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  AtlasLootClassic\Constants.lua
+  every data / button file that reads ATLASLOOT_IT_* or ATLASLOOT_*_COLOR
+
+Lua already in the TOC → /reload. Load-on-demand modules pick up the new
+Constants.lua on the next LoadAddOn after /reload.
+
+
+------------------------------------------------------------------------------
+3a. AtlasLootClassic\Constants.lua  — old (1.8.6 stock)
+------------------------------------------------------------------------------
+
+```lua
+-- old Constants.lua:16-21
+ATLASLOOT_IT_HORDE                = 901
+ATLASLOOT_IT_ALLIANCE             = 902
+
+--- Ads a item amount
+ATLASLOOT_IT_AMOUNT1              = 903 -- item1
+ATLASLOOT_IT_AMOUNT2              = 904 -- item2
+```
+
+The color block at lines 24-41 is the same kind of global write.
+
+------------------------------------------------------------------------------
+3a. AtlasLootClassic\Constants.lua  — new
+------------------------------------------------------------------------------
+
+Put the numbers and colors on the private table. Data files must read that
+table (or a file-local copy of the number), not the global name.
+
+```lua
+-- new Constants.lua
+ALPrivate.IT_HORDE     = 901
+ALPrivate.IT_ALLIANCE  = 902
+ALPrivate.IT_AMOUNT1   = 903
+ALPrivate.IT_AMOUNT2   = 904
+ALPrivate.DUNGEON_COLOR = { 0, 0, 0.3, 1 }
+```
+
+```lua
+-- new data.lua key
+{ 1, 272437, REAL_ID, [ALPrivate.IT_AMOUNT2] = 125 }
+```
+
+If a data addon cannot see ALPrivate, give it the same numbers as locals at
+the top of that file:
+
+```lua
+local ATLASLOOT_IT_AMOUNT2 = 904
+```
+
+A local read is not a global read, so the taint log stays quiet. Loot rows
+still use 904 as the amount key.

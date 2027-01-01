@@ -1,0 +1,74 @@
+Notepad keybinding label taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: Notepad 1.5.9
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock 1.5.9 logged this on 2026-12-31.
+
+Bindings.xml is read only at client start. Full quit and login after the XML change.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by Notepad while reading global BINDING_NAME_NOTEPAD_TOGGLE
+  Interface/AddOns/Blizzard_SharedXML/BindingUtil.lua:143
+
+The toggle key still works. Options → Keybindings reads the tainted label.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Bindings.xml uses header="NOTEPAD" category="Notepad". Localization.lua then
+writes BINDING_HEADER_NOTEPAD and BINDING_NAME_NOTEPAD_TOGGLE. Forever
+Keybindings / BindingUtil read those globals and taint the binding list.
+
+Stock Bindings.xml:
+
+```xml
+<Binding name="NOTEPAD_TOGGLE" header="NOTEPAD" category="Notepad">Notepad_Toggle()</Binding>
+```
+
+Stock Localization.lua (enUS), lines 55-56:
+
+```lua
+    BINDING_HEADER_NOTEPAD = "Notepad"
+    BINDING_NAME_NOTEPAD_TOGGLE = "Show/Hide Notepad"
+```
+
+Same writes exist in the deDE and ruRU blocks.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  Notepad\Bindings.xml
+  Notepad\Localization.lua
+
+Bindings.xml → full client restart. Localization.lua → /reload is not enough
+for the XML category; do the full restart.
+
+
+------------------------------------------------------------------------------
+3a. Notepad\Bindings.xml  — new
+------------------------------------------------------------------------------
+
+```xml
+<Bindings>
+  <Binding name="NOTEPAD_TOGGLE" category="ADDONS">Notepad_Toggle()</Binding>
+</Bindings>
+```
+
+------------------------------------------------------------------------------
+3b. Notepad\Localization.lua  — new
+------------------------------------------------------------------------------
+
+Remove every BINDING_HEADER_NOTEPAD and BINDING_NAME_NOTEPAD_TOGGLE assignment
+in all locales.
+
+The toggle binding still works. The keybind list shows the raw binding name
+NOTEPAD_TOGGLE. Blizzard no longer reads addon-written BINDING_* globals.

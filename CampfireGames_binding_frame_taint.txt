@@ -1,0 +1,59 @@
+CampfireGames binding and frame taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: CampfireGames 0.2.0
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship.
+
+Bindings.xml needs a full client restart.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by CampfireGames while reading global BINDING_NAME_DOWNTIME_TOGGLE
+  Interface/AddOns/Blizzard_SharedXML/BindingUtil.lua:143
+
+  Execution tainted by CampfireGames while reading global DowntimeFrame
+  UIParentPanelManager CloseWindows
+
+The games window still opens.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Window.lua writes BINDING_HEADER_DOWNTIME and BINDING_NAME_DOWNTIME_TOGGLE.
+It also creates named frame DowntimeFrame. BindingUtil and CloseWindows read
+those globals.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  CampfireGames\Window.lua
+  CampfireGames\Bindings.xml
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+BINDING_HEADER_DOWNTIME = ns.TITLE
+BINDING_NAME_DOWNTIME_TOGGLE = "Open or close the window"
+```
+
+```lua
+CreateFrame("Frame", "DowntimeFrame", UIParent, "PortraitFrameTemplate")
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+Delete the BINDING_* writes. Bindings.xml category="ADDONS".
+Create the window with a nil name, keep it on a local, and close on Escape
+without UISpecialFrames.

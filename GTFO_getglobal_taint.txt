@@ -1,0 +1,70 @@
+GTFO options getglobal taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: GTFO 6.13
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock 6.13 logged this on 2026-12-31.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by GTFO while reading global GTFO_VolumeText
+  Interface/AddOns/Blizzard_Deprecated/Shared/Deprecated_12_1_0.lua:10 getglobal()
+
+Same for GTFO_EnabledButton, GTFO_HighSoundButton, GTFO_LowSoundButton,
+GTFO_FailSoundButton, GTFO_ChannelText, and the other GTFO_* option widgets.
+Session 2026-12-31 23:28: 19 GTFO lines. Alerts still play.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+The options panel creates named widgets:
+
+  ConfigurationPanel:CreateFontString("GTFO_VolumeText", ...)
+
+GTFO.lua then does getglobal("GTFO_VolumeText"):SetText(...). CreateFontString
+with a name writes _G.GTFO_VolumeText. getglobal reads that tainted global.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  GTFO\GTFO.lua                 GTFO_Option_SetVolumeText and the other getglobal calls
+  GTFO\Classic\GTFO_Classic.lua widget creates
+  GTFO\Retail\GTFO_Retail.lua   widget creates
+
+------------------------------------------------------------------------------
+3a. old
+------------------------------------------------------------------------------
+
+```lua
+-- GTFO_Classic.lua:781
+		local VolumeText = ConfigurationPanel:CreateFontString("GTFO_VolumeText","ARTWORK","GameFontNormal");
+```
+
+```lua
+-- GTFO.lua:995
+		getglobal("GTFO_VolumeText"):SetText(GTFOLocal.UI_VolumeQuiet);
+```
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+```lua
+		local VolumeText = ConfigurationPanel:CreateFontString(nil, "ARTWORK", "GameFontNormal");
+		GTFO.VolumeText = VolumeText
+```
+
+```lua
+		GTFO.VolumeText:SetText(GTFOLocal.UI_VolumeQuiet);
+```
+
+Do the same for every GTFO_* button / font string that getglobal looks up.
+The options panel still labels the volume. getglobal no longer reads a
+tainted GTFO_* global.

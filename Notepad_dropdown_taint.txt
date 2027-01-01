@@ -1,0 +1,142 @@
+Notepad font dropdown taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: Notepad 1.5.9
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship. Stock 1.5.9 logged this on 2026-12-31.
+
+Re-apply the hunks in §3 after a CurseForge update. Lua already in the TOC → /reload.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+taint.log floods with:
+
+  Execution tainted by Notepad while reading global UIDROPDOWNMENU_MENU_LEVEL
+  Interface/AddOns/Blizzard_SharedXML/Mainline/UIDropDownMenu.lua:54
+
+Session 2026-12-31 23:28: 8204 of those lines. Notes still open. The flood
+starts in Notepad_OnVariablesLoaded.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+Frames.lua creates NotepadSettingsFontSelection and
+NotepadSettingsFontHeightSelection with UIDropDownMenuTemplate.
+Notepad_OnVariablesLoaded calls UIDropDownMenu_Initialize on both. That writes
+UIDROPDOWNMENU_MENU_LEVEL. On Forever that global stays tainted, and later
+dropdown refreshes keep logging Notepad.
+
+Stack from the log:
+
+  UIDropDownMenu.lua:80 UIDropDownMenu_Initialize()
+  Notepad/Notepad.lua:46 Notepad_OnVariablesLoaded()
+  Notepad/Notepad.lua:105
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  Notepad\Frames.lua    font / height widgets
+  Notepad\Notepad.lua   Notepad_OnVariablesLoaded and the Initialize helpers
+
+Lua already in the TOC → /reload.
+
+
+------------------------------------------------------------------------------
+3a. Notepad\Frames.lua  — old (1.5.9 stock)
+------------------------------------------------------------------------------
+
+Failing lines were 211 and 219.
+
+```lua
+-- old Frames.lua:210-220
+-- setting: font selection
+local dropDownFont = CreateFrame("Frame", "NotepadSettingsFontSelection", settings, "UIDropDownMenuTemplate")
+dropDownFont:SetPoint("TOPLEFT", uiParentCheckButton, -13, -52)
+...
+-- setting: font height selection
+local dropDownHeight = CreateFrame("Frame", "NotepadSettingsFontHeightSelection", settings, "UIDropDownMenuTemplate")
+dropDownHeight:SetPoint("TOPLEFT", dropDownFont, "TOPRIGHT", -20, 0)
+```
+
+------------------------------------------------------------------------------
+3a. Notepad\Frames.lua  — new
+------------------------------------------------------------------------------
+
+```lua
+-- new Frames.lua: font / height cycle buttons
+local dropDownFont = CreateFrame("Button", "NotepadSettingsFontSelection", settings, "UIPanelButtonTemplate")
+dropDownFont:SetSize(230, 22)
+dropDownFont:SetPoint("TOPLEFT", uiParentCheckButton, 0, -52)
+
+local dropDownHeight = CreateFrame("Button", "NotepadSettingsFontHeightSelection", settings, "UIPanelButtonTemplate")
+dropDownHeight:SetSize(48, 22)
+dropDownHeight:SetPoint("TOPLEFT", dropDownFont, "TOPRIGHT", 8, 0)
+```
+
+------------------------------------------------------------------------------
+3b. Notepad\Notepad.lua  — old (1.5.9 stock)
+------------------------------------------------------------------------------
+
+Failing lines were 43-58.
+
+```lua
+-- old Notepad.lua:43-58
+    UIDropDownMenu_JustifyText(NotepadSettingsFontSelection, "LEFT")
+    UIDropDownMenu_SetButtonWidth(NotepadSettingsFontSelection, 245)
+    UIDropDownMenu_SetWidth(NotepadSettingsFontSelection, 230)
+    UIDropDownMenu_Initialize(NotepadSettingsFontSelection, NotepadSettingsFontSelection_Initialize)
+    for i, font in ipairs(_fonts) do
+        if font.Name == Notepad_Vars.NoteFontName then
+            Notepad_SelectFont(i)
+            break
+        end
+    end
+    UIDropDownMenu_SetButtonWidth(NotepadSettingsFontHeightSelection, 55)
+    UIDropDownMenu_SetWidth(NotepadSettingsFontHeightSelection, 40)
+    UIDropDownMenu_Initialize(NotepadSettingsFontHeightSelection, NotepadSettingsFontHeightSelection_Initialize)
+```
+
+Stock also had NotepadSettingsFontSelection_Initialize /
+NotepadSettingsFontHeightSelection_Initialize calling UIDropDownMenu_AddButton
+(lines 422-458).
+
+------------------------------------------------------------------------------
+3b. Notepad\Notepad.lua  — new
+------------------------------------------------------------------------------
+
+```lua
+-- new Notepad.lua: select current font / height, cycle on click
+    Notepad_UpdateFonts()
+    for i, font in ipairs(_fonts) do
+        if font.Name == Notepad_Vars.NoteFontName then
+            Notepad_SelectFont(i)
+            break
+        end
+    end
+    NotepadSettingsFontHeightSelection:SetText(tostring(Notepad_Vars.NoteFontHeight))
+    NotepadSettingsFontSelection:SetScript("OnClick", function()
+        Notepad_UpdateFonts()
+        if #_fonts == 0 then return end
+        local idx = 1
+        for i, font in ipairs(_fonts) do
+            if font.Name == Notepad_Vars.NoteFontName then
+                idx = i
+                break
+            end
+        end
+        idx = (idx % #_fonts) + 1
+        Notepad_SelectFont(idx)
+        Notepad_SetFont(_fonts[idx].Name, nil)
+    end)
+```
+
+Notepad_SelectFont should SetText on the font button. Drop the
+UIDropDownMenu_* helpers. Font and height still change. Blizzard's dropdown
+menu level is never written.

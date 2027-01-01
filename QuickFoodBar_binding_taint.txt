@@ -1,0 +1,45 @@
+QuickFoodBar keybinding label taint — debug / repair report
+Date: 2026-12-31
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Addons: QuickFoodBar v0.6.0
+Character that reproduced: Sulton Exiled
+Confirmed: not yet on a fresh taint.log after an author ship.
+
+Bindings.xml needs a full client restart.
+
+
+==============================================================================
+1. Symptom
+==============================================================================
+
+  Execution tainted by QuickFoodBar while reading global BINDING_HEADER_QUICKFOODBAR
+  Interface/AddOns/Blizzard_SettingsDefinitions_Frame/Keybindings.lua:221
+
+Also BINDING_NAME_QUICKFOODBAR_OPEN. The food bar still opens.
+
+
+==============================================================================
+2. What actually broke
+==============================================================================
+
+QuickFoodBar writes BINDING_HEADER_QUICKFOODBAR and
+BINDING_NAME_QUICKFOODBAR_OPEN. SettingsPanel.lua also reads
+_G["BINDING_NAME_" .. SettingsPanel.BINDING] for the Set keybind button.
+Keybindings and BindingUtil read the header / name globals.
+
+
+==============================================================================
+3. Files patched (or the hunk to send the author)
+==============================================================================
+
+  QuickFoodBar binding-label writes
+  QuickFoodBar\ui\SettingsPanel.lua
+  QuickFoodBar\Bindings.xml
+
+------------------------------------------------------------------------------
+3a. new
+------------------------------------------------------------------------------
+
+Delete the BINDING_HEADER_* and BINDING_NAME_* writes. Bindings.xml
+category="ADDONS". SettingsPanel can label the button "Set keybind" without
+reading BINDING_NAME_*.

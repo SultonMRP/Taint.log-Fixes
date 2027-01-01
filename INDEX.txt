@@ -1,0 +1,65 @@
+Third-party taint fix reports
+Date: 2027-01-01
+Client: WoW Forever / Camelot  Interface 16001  File Version 160.1.7161.9
+Log: no taint.log after 09:10 login (checked 09:13)
+Private Debug Tool dump: 2027-01-01 08:30:47  (FCF_Close function-value hook)
+Character: Sulton Exiled
+
+One report per issue. Author-facing. Owned addons are not in this folder.
+Local third-party edits are TEMP and wipe on a CurseForge update.
+
+08:18 leftover, loudest first:
+  AckisRecipeList_load_taint.txt     NIT / Attune reads after Ackis load
+  TomTom_libstub_taint.txt           LibStub reads, now attributed to PatchedLibs
+  slash_macro_click_taint.txt        09:06 macro click SLASH_* reads
+  Plater_cooltip_frame_taint.txt     GameCooltipFrame1/2 on CloseWindows
+  HealBot_hook_global_taint.txt      PartyJoin hooksecurefunc + HEALBOT_HEALBOT
+  Prat-3.0_global_taint.txt          AceGUIWidgetLSMlists + FCF_Close
+                                     08:30 Private Debug Tool dump: hooksecurefunc needs a name
+
+Older 2026-12-31 reports (slash / binding / dropdown / named frames):
+  TacoTip_dropdown_taint.txt
+  Notepad_dropdown_taint.txt
+  AtlasLootClassic_constants_taint.txt
+  Bartender4_binding_taint.txt
+  TacoTip_slash_taint.txt
+  Notepad_binding_taint.txt
+  Notepad_slash_taint.txt
+  AtlasLootClassic_dropdown_taint.txt
+  AtlasLootClassic_slash_binding_taint.txt
+  TomTom_cooltip_frame_taint.txt     outdated 2027-01-01, see Plater_cooltip_frame_taint.txt
+  OneForAll_binding_taint.txt
+  Prat-3.0_binding_taint.txt
+  HealBot_binding_taint.txt
+  ForeverAuras_binding_taint.txt
+  Bagnon_binding_frame_taint.txt
+  GTFO_getglobal_taint.txt
+  NovaInstanceTracker_frame_taint.txt
+  BuyEmAllForeverFix_frame_taint.txt
+  EditModeExpanded_frame_taint.txt
+  ShadowedUnitFrames_global_taint.txt
+  IncognitoResurrected_dropdown_taint.txt
+  Leatrix_Sounds_global_taint.txt
+  GSE_options_taint.txt
+  Attune_global_taint.txt
+  TalentsForeverBook_binding_frame_taint.txt
+  FishingBuddy_binding_frame_taint.txt
+  CampfireGames_binding_frame_taint.txt
+  HunterPetAtlas_binding_taint.txt
+  CompassHUD_binding_taint.txt
+  EasyFind_GPS_binding_taint.txt
+  QuickFoodBar_binding_taint.txt
+  LFG_HowItShouldBe_binding_taint.txt
+  GatherMate2_binding_taint.txt
+
+2027-01-01 lib bump so patched copies win:
+  LibStub patched copies minor 3 (stock stays 2)
+  AceConsole patched copies MINOR 8 (stock SLASH writers stay 7)
+  LibKeyBound-1.0 Bartender4 MINOR 100000+5
+  Plater / Details cooltip version 38
+  EditModeExpanded-1.0 MINOR 124
+
+09:01 LibStub leftover cleared after the Leatrix file-load cache.
+09:06 leftover: slash macro click. See slash_macro_click_taint.txt.
+Those addons now use hash_SlashCmdList and do not write SLASH_*.
+09:13: Logs folder has no taint.log after the 09:10 login.
